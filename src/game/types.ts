@@ -2,9 +2,29 @@ export type SeasonId = "rendeng" | "gadu" | "pancaroba" | "labuh";
 
 export type WeatherId = "cerah" | "berawan" | "gerimis" | "hujan";
 
-export type SceneId = "desa" | "rumah";
+export type SceneId =
+  | "ladang"
+  | "rumah"
+  | "kampung"
+  | "hutan"
+  | "gua"
+  | "pesisir"
+  | "lembah";
 
 export type Direction = "down" | "up" | "left" | "right";
+
+export type HatStyle = "caping" | "iket" | "peci" | "kerudung" | "none";
+
+export type HairStyle = "pendek" | "belah" | "panjang" | "cepol" | "ikal";
+
+export interface PlayerAppearance {
+  skinColor: string;
+  hairStyle: HairStyle;
+  hairColor: string;
+  hatStyle: HatStyle;
+  shirtColor: string;
+  pantsColor: string;
+}
 
 export type GroundType =
   | "grass"
@@ -18,7 +38,15 @@ export type GroundType =
   | "terrace_wall"
   | "wood_floor"
   | "woven_mat"
-  | "house_wall";
+  | "house_wall"
+  | "cave_floor"
+  | "cave_wall"
+  | "sand"
+  | "ocean"
+  | "wood_pier"
+  | "hot_spring"
+  | "tea_grass"
+  | "bus_asphalt";
 
 export type CropId =
   | "padi"
@@ -39,12 +67,23 @@ export type ToolKind =
 
 export type ItemCategory =
   | "tool"
+  | "weapon"
   | "seed"
   | "crop"
   | "fish"
   | "food"
   | "material"
-  | "animal_product";
+  | "animal_product"
+  | "elixir";
+
+export interface WeaponStats {
+  attack: number;
+  critChance: number; // 0..1
+  range: number; // pixels
+  material: string;
+  bladeColor: string;
+  glowColor: string;
+}
 
 export interface ItemDef {
   id: string;
@@ -54,8 +93,11 @@ export interface ItemDef {
   buyPrice?: number;
   sellPrice?: number;
   staminaRestore?: number;
+  hpRestore?: number;
+  maxStaminaBoost?: number;
   cropId?: CropId;
   toolKind?: ToolKind;
+  weaponStats?: WeaponStats;
 }
 
 export interface InventorySlot {
@@ -79,6 +121,7 @@ export type PropKind =
   | "storage_chest"
   | "tea_table"
   | "window"
+  | "shipping_box"
   | "shipping_basket"
   | "well"
   | "warung"
@@ -87,18 +130,39 @@ export type PropKind =
   | "pos_ronda"
   | "saung"
   | "leuit"
+  | "stable"
+  | "bus_stop"
+  | "coastal_merchant"
+  | "cave_entrance"
+  | "cave_ladder_up"
+  | "cave_ladder_down"
+  | "cave_elevator"
+  | "cave_chest"
+  | "cave_torch"
+  | "signpost"
   | "lantern"
   | "tree_kelapa"
   | "tree_pisang"
   | "tree_mangga"
   | "tree_bambu"
   | "tree_beringin"
+  | "tree_cemara"
+  | "tea_bush"
   | "rock"
+  | "ore_coal"
+  | "ore_copper"
+  | "ore_iron"
+  | "ore_gold"
+  | "ore_pamor"
+  | "ore_gem"
   | "weed"
   | "stump"
   | "wild_flower"
+  | "seashell"
+  | "mushroom"
   | "egg_ayam"
-  | "egg_bebek";
+  | "egg_bebek"
+  | "village_house";
 
 export interface WorldProp {
   id: string;
@@ -113,11 +177,14 @@ export interface WorldProp {
   maxHp?: number;
   hasFruit?: boolean;
   lit?: boolean;
+  opened?: boolean;
   label: string;
+  signText?: string;
 }
 
 export interface AnimalEntity {
   id: string;
+  scene: SceneId;
   kind: "ayam" | "bebek";
   name: string;
   x: number;
@@ -131,14 +198,29 @@ export interface AnimalEntity {
   animFrame: number;
 }
 
-export interface PestEntity {
+export type MonsterKind =
+  | "slime_hijau"
+  | "slime_gua"
+  | "kelelawar"
+  | "laba_batu"
+  | "golem_batu"
+  | "roh_gua";
+
+export interface MonsterEntity {
   id: string;
-  kind: "keong_mas" | "wereng";
+  scene: SceneId;
+  kind: MonsterKind;
+  name: string;
   x: number;
   y: number;
   hp: number;
   maxHp: number;
+  attack: number;
+  speed: number;
   hitFlash: number;
+  knockVx: number;
+  knockVy: number;
+  attackCooldown: number;
   moveTimer: number;
   vx: number;
   vy: number;
@@ -146,6 +228,7 @@ export interface PestEntity {
 
 export interface NpcEntity {
   id: string;
+  scene: SceneId;
   name: string;
   role: string;
   x: number;
@@ -221,6 +304,7 @@ export interface DaySummary {
   totalEarned: number;
   exhausted: boolean;
   newSeason?: SeasonId;
+  eventBonusApplied?: string;
 }
 
 export interface ToolLevels {
@@ -236,7 +320,9 @@ export interface GameStats {
   totalEarned: number;
   cropsHarvested: number;
   fishCaught: number;
-  pestsCleared: number;
+  monstersDefeated: number;
+  oresMined: number;
+  deepestCaveFloor: number;
   questsCompleted: number;
   dishesCooked: number;
 }
@@ -248,21 +334,52 @@ export interface PlayerState {
   moving: boolean;
   animTime: number;
   actionTimer: number;
-  actionTool: ToolKind | null;
+  actionTool: ToolKind | "pedang" | null;
+  activeWeaponId: string | null;
   stamina: number;
   maxStamina: number;
+  hp: number;
+  maxHp: number;
+  invulnTimer: number;
   waterCharge: number;
   maxWaterCharge: number;
   selectedSlot: number;
   restedSaungToday: boolean;
   sippedTeaToday: boolean;
   speedBuffTimer: number;
+  mountOwned: boolean;
+  mounted: boolean;
+  mountName: string;
+  appearance: PlayerAppearance;
+}
+
+export interface CaveProgress {
+  currentFloor: number;
+  maxFloorReached: number;
+  claimedChests: number[]; // floor numbers whose treasure chests were opened
+  ladderRevealed: boolean;
+}
+
+export interface SceneTransitionState {
+  active: boolean;
+  phase: "fadeout" | "fadein";
+  alpha: number; // 0..1
+  targetScene: SceneId;
+  targetX: number;
+  targetY: number;
+  targetDir: Direction;
+  targetCaveFloor?: number;
+  bannerText?: string;
+  isBusRide?: boolean;
 }
 
 export interface GameState {
   version: number;
+  saveId: string;
   farmerName: string;
+  farmName: string;
   villageName: string;
+  favoriteThing: string;
   scene: SceneId;
   day: number;
   season: SeasonId;
@@ -271,28 +388,36 @@ export interface GameState {
   rupiah: number;
   player: PlayerState;
   toolLevels: ToolLevels;
-  inventory: Array<InventorySlot | null>; // 18 slots (0..8 hotbar, 9..17 backpack)
-  chest: Array<InventorySlot | null>; // 18 slots inside Rumah Limasan
+  cave: CaveProgress;
+  inventory: Array<InventorySlot | null>; // 24 slots (0..8 hotbar, 9..23 backpack)
+  chest: Array<InventorySlot | null>; // 24 slots inside Rumah Limasan
   shippingBin: InventorySlot[];
-  plots: Record<string, CropPlot>; // key: `${tx},${ty}` in scene "desa"
+  plots: Record<string, CropPlot>; // key: `${tx},${ty}` in scene "ladang"
   props: WorldProp[];
+  caveProps: WorldProp[]; // active props for current cave floor
   animals: AnimalEntity[];
-  pests: PestEntity[];
+  monsters: MonsterEntity[]; // active monsters across farm + current cave floor
   npcs: NpcEntity[];
   quests: VillageQuest[];
   stats: GameStats;
   fishing: FishingState;
   lastSummary: DaySummary | null;
   sleepTransition: { active: boolean; phase: "fadeout" | "saving" | "summary"; timer: number; exhausted: boolean };
+  sceneTransition: SceneTransitionState | null;
   toast: { text: string; timer: number } | null;
   moveTarget: { x: number; y: number } | null;
+  hotSpringTimer: number;
+  stepAudioTimer: number;
 }
 
 export interface SerializedSave {
   version: number;
+  saveId?: string;
   farmerName: string;
+  farmName?: string;
   villageName: string;
-  scene: SceneId;
+  favoriteThing?: string;
+  scene: SceneId | "desa";
   day: number;
   season: SeasonId;
   weather: WeatherId;
@@ -300,6 +425,7 @@ export interface SerializedSave {
   rupiah: number;
   player: PlayerState;
   toolLevels: ToolLevels;
+  cave?: CaveProgress;
   inventory: Array<InventorySlot | null>;
   chest: Array<InventorySlot | null>;
   shippingBin: InventorySlot[];
@@ -308,7 +434,7 @@ export interface SerializedSave {
   animals: AnimalEntity[];
   npcs: NpcEntity[];
   quests: VillageQuest[];
-  stats: GameStats;
+  stats: Partial<GameStats> & { pestsCleared?: number };
 }
 
 export interface FarmerProfile {

@@ -9,8 +9,7 @@ interface ItemIconProps {
 }
 
 /**
- * Handcrafted bespoke 16x16 pixel-grid SVG icons for every Nusantara tool, crop, fish, dish, and material.
- * Avoids generic emoji or off-the-shelf UI icon sets so the HUD matches the pixel-art world.
+ * Handcrafted bespoke 16x16 pixel-grid SVG icons for every Nusantara tool, sword, ore, elixir, crop, fish, and dish.
  */
 export function ItemIcon({ itemId, size = 28, className = "" }: ItemIconProps) {
   return (
@@ -25,6 +24,38 @@ export function ItemIcon({ itemId, size = 28, className = "" }: ItemIconProps) {
     >
       {renderGlyph(itemId)}
     </svg>
+  );
+}
+
+function renderSword(blade: string, edge: string, guard: string, hilt: string): React.ReactNode {
+  return (
+    <>
+      <rect x="2" y="12" width="2" height="2" fill={hilt} />
+      <rect x="4" y="10" width="2" height="2" fill={hilt} />
+      <rect x="4" y="8" width="5" height="2" fill={guard} />
+      <rect x="6" y="10" width="2" height="2" fill={guard} />
+      <rect x="7" y="7" width="3" height="2" fill={blade} />
+      <rect x="9" y="5" width="3" height="3" fill={blade} />
+      <rect x="11" y="3" width="3" height="3" fill={blade} />
+      <rect x="12" y="2" width="2" height="2" fill={edge} />
+      <rect x="8" y="6" width="2" height="1" fill={edge} />
+      <rect x="10" y="4" width="2" height="1" fill={edge} />
+    </>
+  );
+}
+
+function renderOre(rock: string, nugget: string, shine: string): React.ReactNode {
+  return (
+    <>
+      <rect x="3" y="5" width="10" height="8" fill={rock} />
+      <rect x="5" y="3" width="6" height="11" fill={rock} />
+      <rect x="4" y="6" width="3" height="3" fill={nugget} />
+      <rect x="9" y="5" width="3" height="3" fill={nugget} />
+      <rect x="6" y="9" width="4" height="3" fill={nugget} />
+      <rect x="5" y="6" width="1" height="1" fill={shine} />
+      <rect x="10" y="5" width="1" height="1" fill={shine} />
+      <rect x="7" y="9" width="2" height="1" fill={shine} />
+    </>
   );
 }
 
@@ -98,6 +129,88 @@ function renderGlyph(id: string): React.ReactNode {
         </>
       );
 
+    // === MATERIAL-SCALED SWORDS ===
+    case "pedang_kayu":
+      return renderSword("#B07A46", "#E6C296", "#6B4223", "#4A2E1A");
+    case "pedang_tembaga":
+      return renderSword("#D97706", "#FDBA74", "#92400E", "#5C3A21");
+    case "pedang_besi":
+      return renderSword("#94A3B8", "#F8FAFC", "#475569", "#3B2314");
+    case "pedang_emas":
+      return renderSword("#EAB308", "#FEF08A", "#B45309", "#7C2D12");
+    case "pedang_pamor":
+      return renderSword("#9333EA", "#67E8F9", "#FACC15", "#312E81");
+
+    // === MAX STAMINA UPGRADERS ===
+    case "jamu_sakti":
+      return (
+        <>
+          <rect x="6" y="2" width="4" height="2" fill="#92400E" />
+          <rect x="5" y="4" width="6" height="2" fill="#FDE68A" />
+          <rect x="4" y="6" width="8" height="7" fill="#D97706" />
+          <rect x="5" y="7" width="6" height="5" fill="#F59E0B" />
+          <rect x="6" y="8" width="2" height="3" fill="#FEF08A" />
+        </>
+      );
+    case "buah_dewata":
+      return (
+        <>
+          <rect x="7" y="1" width="2" height="3" fill="#16A34A" />
+          <rect x="5" y="3" width="6" height="2" fill="#4ADE80" />
+          <rect x="4" y="5" width="8" height="7" fill="#A855F7" />
+          <rect x="3" y="7" width="10" height="4" fill="#C084FC" />
+          <rect x="6" y="6" width="4" height="5" fill="#FDE047" />
+          <rect x="7" y="7" width="2" height="2" fill="#FFFFFF" />
+        </>
+      );
+
+    // === ORES, GEMS & MONSTER DROPS ===
+    case "batu_bara":
+      return renderOre("#1F2937", "#111827", "#6B7280");
+    case "bijih_tembaga":
+      return renderOre("#57534E", "#EA580C", "#FDBA74");
+    case "bijih_besi":
+      return renderOre("#475569", "#CBD5E1", "#FFFFFF");
+    case "bijih_emas":
+      return renderOre("#52525B", "#EAB308", "#FEF08A");
+    case "bijih_pamor":
+      return renderOre("#312E81", "#A855F7", "#67E8F9");
+    case "kristal_kuarsa":
+      return (
+        <>
+          <rect x="7" y="2" width="2" height="12" fill="#E0F2FE" />
+          <rect x="5" y="5" width="6" height="8" fill="#BAE6FD" />
+          <rect x="4" y="8" width="8" height="4" fill="#7DD3FC" />
+          <rect x="7" y="4" width="1" height="5" fill="#FFFFFF" />
+        </>
+      );
+    case "permata_zamrud":
+      return (
+        <>
+          <rect x="5" y="2" width="6" height="12" fill="#059669" />
+          <rect x="3" y="4" width="10" height="8" fill="#10B981" />
+          <rect x="5" y="4" width="4" height="4" fill="#6EE7B7" />
+          <rect x="6" y="5" width="2" height="2" fill="#ECFDF5" />
+        </>
+      );
+    case "lendir_slime":
+      return (
+        <>
+          <rect x="4" y="6" width="8" height="7" fill="#16A34A" />
+          <rect x="5" y="4" width="6" height="8" fill="#4ADE80" />
+          <rect x="6" y="6" width="2" height="2" fill="#DCFCE7" />
+        </>
+      );
+    case "sayap_kelelawar":
+      return (
+        <>
+          <rect x="2" y="5" width="5" height="6" fill="#4C1D95" />
+          <rect x="9" y="5" width="5" height="6" fill="#4C1D95" />
+          <rect x="6" y="7" width="4" height="4" fill="#1E1B4B" />
+          <rect x="3" y="6" width="2" height="2" fill="#7C3AED" />
+        </>
+      );
+
     // === SEEDS ===
     case "benih_padi":
     case "benih_kangkung":
@@ -125,7 +238,7 @@ function renderGlyph(id: string): React.ReactNode {
       );
     }
 
-    // === CROPS & FRUITS ===
+    // === CROPS & FORAGE ===
     case "gabah_padi":
       return (
         <>
@@ -218,19 +331,52 @@ function renderGlyph(id: string): React.ReactNode {
           <rect x="7" y="7" width="2" height="2" fill="#FACC15" />
         </>
       );
+    case "jamur_hutan":
+      return (
+        <>
+          <rect x="6" y="9" width="4" height="5" fill="#F4E7CF" />
+          <rect x="3" y="4" width="10" height="5" fill="#B45309" />
+          <rect x="5" y="5" width="2" height="2" fill="#FEF3C7" />
+          <rect x="9" y="6" width="2" height="2" fill="#FEF3C7" />
+        </>
+      );
+    case "daun_teh":
+      return (
+        <>
+          <rect x="4" y="5" width="5" height="7" fill="#16A34A" />
+          <rect x="8" y="4" width="5" height="6" fill="#4ADE80" />
+          <rect x="7" y="10" width="2" height="4" fill="#15803D" />
+        </>
+      );
+    case "kerang_mutiara":
+      return (
+        <>
+          <rect x="3" y="6" width="10" height="6" fill="#F472B6" />
+          <rect x="5" y="4" width="6" height="8" fill="#FBCFE8" />
+          <rect x="7" y="7" width="2" height="2" fill="#FFFFFF" />
+        </>
+      );
 
-    // === FISH ===
+    // === FISH (FRESHWATER & COASTAL) ===
     case "ikan_lele":
     case "ikan_nila":
     case "ikan_gurame":
     case "belut_sawah":
-    case "udang_kali": {
+    case "udang_kali":
+    case "ikan_kakap":
+    case "cumi_cumi":
+    case "kepiting_bakau":
+    case "ikan_tuna": {
       const fishColor: Record<string, [string, string]> = {
         ikan_lele: ["#475569", "#94A3B8"],
         ikan_nila: ["#EA580C", "#FDBA74"],
         ikan_gurame: ["#0F766E", "#5EEAD4"],
         belut_sawah: ["#78350F", "#B45309"],
         udang_kali: ["#DC2626", "#FCA5A5"],
+        ikan_kakap: ["#E11D48", "#FDA4AF"],
+        cumi_cumi: ["#7C3AED", "#DDD6FE"],
+        kepiting_bakau: ["#B91C1C", "#F87171"],
+        ikan_tuna: ["#1D4ED8", "#93C5FD"],
       };
       const [c1, c2] = fishColor[id] || ["#2563EB", "#93C5FD"];
       return (
@@ -300,11 +446,12 @@ function renderGlyph(id: string): React.ReactNode {
 
     // === NUSANTARA FOOD ===
     case "kopi_tubruk":
+    case "teh_kabut":
       return (
         <>
           <rect x="4" y="6" width="7" height="7" fill="#F4E7CF" />
           <rect x="11" y="7" width="2" height="4" fill="#D4B483" />
-          <rect x="5" y="7" width="5" height="2" fill="#3B2314" />
+          <rect x="5" y="7" width="5" height="2" fill={id === "teh_kabut" ? "#16A34A" : "#3B2314"} />
           <rect x="6" y="3" width="1" height="2" fill="#CBD5E1" />
           <rect x="9" y="2" width="1" height="3" fill="#CBD5E1" />
         </>

@@ -20,6 +20,12 @@ export type SpriteKey =
   | "well"
   | "notice_board"
   | "shipping_basket"
+  | "shipping_box"
+  | "stable"
+  | "bus_stop"
+  | "cave_entrance"
+  | "coastal_merchant"
+  | "horse_side"
   | "lantern_lit"
   | "lantern_off"
   | "tree_kelapa"
@@ -72,6 +78,12 @@ const ALL_KEYS: SpriteKey[] = [
   "well",
   "notice_board",
   "shipping_basket",
+  "shipping_box",
+  "stable",
+  "bus_stop",
+  "cave_entrance",
+  "coastal_merchant",
+  "horse_side",
   "lantern_lit",
   "lantern_off",
   "tree_kelapa",
@@ -107,16 +119,31 @@ const ALL_KEYS: SpriteKey[] = [
 
 const cache: Partial<Record<SpriteKey, HTMLImageElement>> = {};
 let startedLoading = false;
+let loadedCount = 0;
 
-export function preloadSprites(): void {
-  if (startedLoading || typeof window === "undefined") return;
+export function getSpriteLoadProgress(): { loaded: number; total: number } {
+  return { loaded: loadedCount, total: ALL_KEYS.length };
+}
+
+export function preloadSprites(onProgress?: (loaded: number, total: number) => void): void {
+  if (typeof window === "undefined") return;
+  if (startedLoading) {
+    onProgress?.(loadedCount, ALL_KEYS.length);
+    return;
+  }
   startedLoading = true;
   for (const key of ALL_KEYS) {
     const img = new Image();
     img.decoding = "async";
+    const done = () => {
+      loadedCount += 1;
+      onProgress?.(loadedCount, ALL_KEYS.length);
+    };
     img.onload = () => {
       cache[key] = img;
+      done();
     };
+    img.onerror = done;
     img.src = `/sprites/${key}.png`;
   }
 }

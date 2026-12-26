@@ -10,10 +10,18 @@ const plusJakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Undak Embun | Game Bertani Pedesaan Nusantara",
+  title: "Undak Embun | Game Bertani & Petualangan Pedesaan Nusantara",
   description:
-    "Rawat sawah berundak, memancing di empang desa, beternak ayam dan bebek, memasak di tungku pawon, dan bangun desa pedesaan Indonesia yang hidup.",
+    "Rawat sawah berundak, jelajahi Kampung Warga, taklukkan Gua Tambang bertingkat, tempa pedang & alat tani, naik Bus Desa ke Pesisir & Lembah Kabut, dan pasang sebagai aplikasi PWA.",
   applicationName: "Undak Embun",
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [
+      { url: "/icon-192x192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512x512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",

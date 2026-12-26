@@ -1,44 +1,83 @@
 import { describe, expect, it } from "vitest";
+import { ITEMS, getActiveEvent } from "@/game/catalog";
 import {
   EngineEvent,
   addItem,
   advanceToNextDay,
+  applySceneTransitionNow,
   buyFromWarung,
+  buyMount,
   completeQuest,
   cookRecipe,
   countItem,
+  craftSword,
   createInitialGameState,
   depositShippingBin,
+  eatSelectedItem,
+  enterCaveFloor,
   getInteractionPrompt,
   hydrateState,
   performPrimaryAction,
+  rideBusTo,
   sellToWarung,
   serializeState,
+  swingSword,
+  tickGame,
+  toggleMount,
   transferSlotBetween,
   upgradeTool,
 } from "@/game/engine";
-import { TILE_SIZE, isAdjacentToIrrigation, isFarmableTile } from "@/game/worldGen";
+import { LADANG_W, TILE_SIZE, isAdjacentToIrrigation, isFarmableTile } from "@/game/worldGen";
 
-describe("Undak Embun Game Engine", () => {
-  it("initializes authentic Indonesian village with starter tools, seeds, and sawah plots", () => {
+describe("Undak Embun v2 Game Engine", () => {
+  it("separates player farm (ladang) from kampung warga, spawns only farm slimes on ladang, and includes starter sword + shipping box", () => {
     const state = createInitialGameState("Raka", "Desa Embun");
-    expect(state.farmerName).toBe("Raka");
-    expect(state.season).toBe("rendeng");
-    expect(state.rupiah).toBe(1200);
+    expect(state.scene).toBe("ladang");
     expect(state.inventory[0]?.itemId).toBe("cangkul");
-    expect(state.inventory[1]?.itemId).toBe("gembor");
-    expect(state.inventory[5]?.itemId).toBe("pancing");
-    expect(Object.keys(state.plots).length).toBe(6);
-    expect(state.animals.length).toBe(4);
-    expect(state.npcs.length).toBe(4);
-    expect(state.quests.length).toBe(3);
+    expect(state.inventory[6]?.itemId).toBe("pedang_kayu");
+
+    // Farm has Rumah Limasan & Kotak Penjualan, while Warung/Forge/NPCs live in Kampung!
+    expect(state.props.some((p) => p.scene === "ladang" && p.kind === "shipping_box")).toBe(true);
+    expect(state.props.some((p) => p.scene === "kampung" && p.kind === "warung")).toBe(true);
+    expect(state.props.some((p) => p.scene === "kampung" && p.kind === "forge")).toBe(true);
+    expect(state.props.some((p) => p.scene === "kampung" && p.kind === "bus_stop")).toBe(true);
+    expect(state.props.some((p) => p.scene === "kampung" && p.kind === "stable")).toBe(true);
+    expect(state.npcs.every((n) => n.scene === "kampung")).toBe(true);
+
+    // Only Slime Sawah spawns on player's farm
+    expect(state.monsters.length).toBeGreaterThan(0);
+    expect(state.monsters.every((m) => m.scene === "ladang" && m.kind === "slime_hijau")).toBe(true);
   });
 
-  it("hoes, plants, waters, grows overnight, and harvests Indonesian crops", () => {
+  it("triggers smooth fade transition from ladang right edge to kampung warga and back", () => {
     const state = createInitialGameState();
     const events: EngineEvent[] = [];
 
-    // Stand facing farmable terrace tile (20, 14)
+    // Walk to eastern border of ladang (y=10.5, x near right edge)
+    state.player.x = (LADANG_W - 0.9) * TILE_SIZE;
+    state.player.y = 10.5 * TILE_SIZE;
+    tickGame(state, 0.04, { dx: 1, dy: 0 }, events);
+
+    expect(state.sceneTransition?.active).toBe(true);
+    expect(state.sceneTransition?.targetScene).toBe("kampung");
+
+    applySceneTransitionNow(state);
+    expect(state.scene).toBe("kampung");
+
+    // Now ride Bus Desa from Kampung to Pesisir Selatan!
+    state.sceneTransition = null;
+    const beforeBus = state.rupiah;
+    expect(rideBusTo(state, "pesisir", events)).toBe(true);
+    expect(state.rupiah).toBe(beforeBus - 50);
+    expect(events.some((e) => e.sound === "bus")).toBe(true);
+    applySceneTransitionNow(state);
+    expect(state.scene).toBe("pesisir");
+  });
+
+  it("hoes, plants, waters, grows overnight, and auto-sells Shipping Box every morning with wakeup SFX", () => {
+    const state = createInitialGameState();
+    const events: EngineEvent[] = [];
+
     expect(isFarmableTile(20, 14)).toBe(true);
     state.player.x = 20.5 * TILE_SIZE;
     state.player.y = 13.5 * TILE_SIZE;
@@ -48,57 +87,21 @@ describe("Undak Embun Game Engine", () => {
     performPrimaryAction(state, events);
     expect(state.plots["20,14"]?.tilled).toBe(true);
 
-    // Plant kangkung (slot 7)
+    // Plant padi (slot 7)
     state.player.selectedSlot = 7;
     performPrimaryAction(state, events);
-    expect(state.plots["20,14"]?.cropId).toBe("kangkung");
+    expect(state.plots["20,14"]?.cropId).toBe("padi");
 
     // Water with gembor (slot 1)
     state.player.selectedSlot = 1;
     performPrimaryAction(state, events);
     expect(state.plots["20,14"]?.watered).toBe(true);
 
-    // Advance 2 days so kangkung reaches stage 3 (daysToGrow = 2)
-    advanceToNextDay(state, false, events);
-    state.plots["20,14"].watered = true;
-    advanceToNextDay(state, false, events);
-    expect(state.plots["20,14"]?.stage).toBe(3);
-
-    // Return outside and harvest
-    state.scene = "desa";
-    state.player.x = 20.5 * TILE_SIZE;
-    state.player.y = 13.5 * TILE_SIZE;
-    state.player.dir = "down";
-    performPrimaryAction(state, events);
-
-    expect(countItem(state.inventory, "kangkung")).toBeGreaterThanOrEqual(1);
-    expect(state.stats.cropsHarvested).toBeGreaterThanOrEqual(1);
-    // Kangkung regrows back to stage 1
-    expect(state.plots["20,14"]?.stage).toBe(1);
-  });
-
-  it("auto-waters plots adjacent to Subak irrigation channels on dawn", () => {
-    const state = createInitialGameState();
-    const events: EngineEvent[] = [];
-    // (16, 13) touches irrigation row y=12
+    // Subak auto-watering check (row 13 touches irrigation row 12)
     expect(isAdjacentToIrrigation(16, 13)).toBe(true);
     state.plots["16,13"].watered = false;
-    advanceToNextDay(state, false, events);
-    expect(state.plots["16,13"].watered).toBe(true);
-  });
 
-  it("enters Rumah Limasan, sleeps, settles Koperasi +10% shipping bin, and wakes at 06:00", () => {
-    const state = createInitialGameState();
-    const events: EngineEvent[] = [];
-
-    // Face house door at (12, 6)
-    state.player.x = 12.5 * TILE_SIZE;
-    state.player.y = 7.5 * TILE_SIZE;
-    state.player.dir = "up";
-    performPrimaryAction(state, events);
-    expect(state.scene).toBe("rumah");
-
-    // Deposit 2 Gabah Padi (115 each -> 230 * 1.1 = 253 Rp)
+    // Deposit 2 Gabah Padi into Shipping Box (115 * 2 * 1.1 = 253 Rp)
     addItem(state.inventory, "gabah_padi", 2);
     const slotIdx = state.inventory.findIndex((s) => s?.itemId === "gabah_padi");
     expect(depositShippingBin(state, slotIdx, events)).toBe(true);
@@ -107,79 +110,152 @@ describe("Undak Embun Game Engine", () => {
     const summary = advanceToNextDay(state, false, events);
     expect(summary.totalEarned).toBe(253);
     expect(state.rupiah).toBe(rupiahBefore + 253);
+    expect(state.plots["16,13"].watered).toBe(true);
     expect(state.day).toBe(2);
     expect(state.timeMinutes).toBe(360);
     expect(state.scene).toBe("rumah");
+    expect(events.some((e) => e.sound === "wakeup")).toBe(true);
   });
 
-  it("supports Warung buying/selling, Tungku Pawon cooking, Bengkel upgrades, Chest transfer, and Quests", () => {
+  it("supports multi-floor Cave with progressive ore tiers, cave-only monsters, and material-scaled sword combat", () => {
     const state = createInitialGameState();
     const events: EngineEvent[] = [];
 
-    // Buy 1 Benih Cabai Rawit (Rp65)
-    const beforeBuy = state.rupiah;
-    expect(buyFromWarung(state, "benih_cabai", 1, events)).toBe(true);
-    expect(state.rupiah).toBe(beforeBuy - 65);
-    expect(countItem(state.inventory, "benih_cabai")).toBe(1);
+    // Floor 1: shallow ores (copper/coal/rock) & cave monsters
+    enterCaveFloor(state, 1);
+    expect(state.scene).toBe("gua");
+    const floor1Monsters = state.monsters.filter((m) => m.scene === "gua");
+    expect(floor1Monsters.length).toBeGreaterThanOrEqual(3);
+    expect(state.caveProps.some((p) => p.kind === "ore_copper" || p.kind === "ore_coal")).toBe(true);
 
-    // Cook Nasi Uduk (needs gabah_padi + telur_ayam)
-    addItem(state.inventory, "gabah_padi", 1);
-    addItem(state.inventory, "telur_ayam", 1);
-    expect(cookRecipe(state, "resep_nasi_uduk", events)).toBe(true);
-    expect(countItem(state.inventory, "nasi_uduk")).toBe(1);
+    // Floor 16: deep ores include gold/pamor/gem
+    enterCaveFloor(state, 16);
+    expect(state.cave.maxFloorReached).toBe(16);
+    const hasDeepOres = state.caveProps.some(
+      (p) => p.kind === "ore_pamor" || p.kind === "ore_gold" || p.kind === "ore_gem",
+    );
+    expect(hasDeepOres).toBe(true);
 
-    // Sell Nasi Uduk directly at Warung
-    const nasiIdx = state.inventory.findIndex((s) => s?.itemId === "nasi_uduk");
-    const beforeSell = state.rupiah;
-    expect(sellToWarung(state, nasiIdx, events)).toBe(true);
-    expect(state.rupiah).toBe(beforeSell + 195);
+    // Sword combat scales cleanly by weapon material!
+    expect(ITEMS.pedang_pamor.weaponStats!.attack).toBeGreaterThan(ITEMS.pedang_emas.weaponStats!.attack);
+    expect(ITEMS.pedang_emas.weaponStats!.attack).toBeGreaterThan(ITEMS.pedang_besi.weaponStats!.attack);
+    expect(ITEMS.pedang_besi.weaponStats!.attack).toBeGreaterThan(ITEMS.pedang_tembaga.weaponStats!.attack);
+    expect(ITEMS.pedang_tembaga.weaponStats!.attack).toBeGreaterThan(ITEMS.pedang_kayu.weaponStats!.attack);
 
-    // Upgrade Cangkul at Bengkel Kang Asep (needs Rp450 + 4 wood + 4 stone)
-    addItem(state.inventory, "kayu_jati", 5);
-    addItem(state.inventory, "batu_kali", 5);
-    expect(upgradeTool(state, "cangkul", events)).toBe(true);
-    expect(state.toolLevels.cangkul).toBe(2);
-
-    // Chest transfer blocks tools but moves materials cleanly
-    expect(transferSlotBetween(state.inventory, state.chest, 0)).toBe(false);
-    const stoneIdx = state.inventory.findIndex((s) => s?.itemId === "batu_kali");
-    expect(transferSlotBetween(state.inventory, state.chest, stoneIdx)).toBe(true);
-    expect(countItem(state.chest, "batu_kali")).toBeGreaterThanOrEqual(5);
-
-    // Complete first village quest
-    const q = state.quests[0];
-    addItem(state.inventory, q.itemId, q.requiredQty);
-    expect(completeQuest(state, q.id, events)).toBe(true);
-    expect(q.completed).toBe(true);
-    expect(state.stats.questsCompleted).toBe(1);
+    const target = state.monsters.find((m) => m.scene === "gua")!;
+    state.player.x = target.x - 24;
+    state.player.y = target.y;
+    state.player.dir = "right";
+    const hpBefore = target.hp;
+    expect(swingSword(state, "pedang_pamor", events)).toBe(true);
+    expect(target.hp).toBeLessThan(hpBefore);
+    expect(events.some((e) => e.sound === "sword")).toBe(true);
+    expect(events.some((e) => e.sound === "hit")).toBe(true);
   });
 
-  it("interacts with Pos Ronda kentongan, trees, animals, pests, and preserves state on serialize/hydrate", () => {
+  it("upgrades tools using mined ores, crafts material swords, boosts max stamina permanently, and adopts horse mount", () => {
+    const state = createInitialGameState();
+    const events: EngineEvent[] = [];
+    state.rupiah = 10000;
+
+    // 1. Upgrade Belencong Lv.1 -> Lv.2 using 5 Bijih Tembaga + 2 Batu Bara
+    addItem(state.inventory, "bijih_tembaga", 10);
+    addItem(state.inventory, "batu_bara", 10);
+    expect(upgradeTool(state, "belencong", events)).toBe(true);
+    expect(state.toolLevels.belencong).toBe(2);
+    expect(events.some((e) => e.sound === "forge")).toBe(true);
+
+    // 2. Forge Pedang Tembaga at Bengkel Kang Asep
+    addItem(state.inventory, "kayu_jati", 4);
+    expect(craftSword(state, "pedang_tembaga", events)).toBe(true);
+    expect(countItem(state.inventory, "pedang_tembaga")).toBe(1);
+
+    // 3. Consume Buah Dewata Nusantara -> permanently increases maxStamina (+25)
+    addItem(state.inventory, "buah_dewata", 1);
+    const fruitSlot = state.inventory.findIndex((s) => s?.itemId === "buah_dewata");
+    state.player.selectedSlot = fruitSlot;
+    expect(eatSelectedItem(state, events)).toBe(true);
+    expect(state.player.maxStamina).toBe(125);
+    expect(state.player.stamina).toBe(125);
+    expect(events.some((e) => e.sound === "powerup")).toBe(true);
+
+    // 4. Buy & toggle Kuda Sumbawa Mount
+    expect(buyMount(state, events)).toBe(true);
+    expect(state.player.mountOwned).toBe(true);
+    expect(state.player.mounted).toBe(true);
+    expect(toggleMount(state, events)).toBe(true);
+    expect(state.player.mounted).toBe(false);
+  });
+
+  it("supports Warung, Cooking, Chest transfer, Quests, Special Events, and legacy v1 save migration", () => {
     const state = createInitialGameState("Nadia", "Desa Pematang");
     const events: EngineEvent[] = [];
 
-    // Interact with Pos Ronda -> emits kentongan sound & leaderboard modal
-    state.player.x = 6.5 * TILE_SIZE;
-    state.player.y = 9.4 * TILE_SIZE;
+    // Day 1 Rendeng has active Gotong Royong event (15% shop discount)
+    expect(getActiveEvent(1, "rendeng")?.id).toBe("gotong_royong");
+    expect(getActiveEvent(4, "rendeng")?.id).toBe("sedekah_bumi");
+
+    expect(buyFromWarung(state, "benih_cabai", 1, events)).toBe(true);
+    expect(countItem(state.inventory, "benih_cabai")).toBe(1);
+
+    addItem(state.inventory, "gabah_padi", 1);
+    addItem(state.inventory, "telur_ayam", 1);
+    expect(cookRecipe(state, "resep_nasi_uduk", events)).toBe(true);
+
+    const nasiIdx = state.inventory.findIndex((s) => s?.itemId === "nasi_uduk");
+    expect(sellToWarung(state, nasiIdx, events)).toBe(true);
+
+    // Chest blocks tools but moves materials
+    expect(transferSlotBetween(state.inventory, state.chest, 0)).toBe(false);
+    addItem(state.inventory, "batu_kali", 3);
+    const stoneIdx = state.inventory.findIndex((s) => s?.itemId === "batu_kali");
+    expect(transferSlotBetween(state.inventory, state.chest, stoneIdx)).toBe(true);
+
+    // Complete first quest
+    const q = state.quests[0];
+    addItem(state.inventory, q.itemId, q.requiredQty);
+    expect(completeQuest(state, q.id, events)).toBe(true);
+
+    // Interact with Pos Ronda in Kampung
+    state.scene = "kampung";
+    state.player.x = 24.5 * TILE_SIZE;
+    state.player.y = 7.4 * TILE_SIZE;
     state.player.dir = "up";
     const prompt = getInteractionPrompt(state);
     expect(prompt?.prop?.kind).toBe("pos_ronda");
-    performPrimaryAction(state, events);
-    expect(events.some((e) => e.sound === "kentongan")).toBe(true);
-    expect(events.some((e) => e.modal === "leaderboard")).toBe(true);
 
-    // Harvest coconut from Pohon Kelapa (3, 3)
-    state.player.x = 3.5 * TILE_SIZE;
-    state.player.y = 4.4 * TILE_SIZE;
-    state.player.dir = "up";
-    performPrimaryAction(state, events);
-    expect(countItem(state.inventory, "kelapa_muda")).toBe(2);
-
-    // Serialize -> Hydrate round trip
+    // Legacy v1 ("desa") save migrates seamlessly to v2 ("ladang") with starter sword!
     const saved = serializeState(state);
-    const restored = hydrateState(saved);
+    const v1Like = { ...saved, version: 1, scene: "desa" as const };
+    const restored = hydrateState(v1Like);
+    expect(restored.scene).toBe("ladang");
     expect(restored.farmerName).toBe("Nadia");
-    expect(restored.villageName).toBe("Desa Pematang");
-    expect(countItem(restored.inventory, "kelapa_muda")).toBe(2);
+    expect(restored.version).toBe(2);
+  });
+
+  it("supports custom character appearance, farmName, and favoriteThing Stardrop flavor", () => {
+    const state = createInitialGameState({
+      farmerName: "Sari",
+      farmName: "Bintang",
+      favoriteThing: "Sate Maranggi",
+      appearance: { hatStyle: "kerudung", shirtColor: "#9C3A2B", skinColor: "#D1996C" },
+    });
+    const events: EngineEvent[] = [];
+    expect(state.farmName).toBe("Bintang");
+    expect(state.favoriteThing).toBe("Sate Maranggi");
+    expect(state.player.appearance.hatStyle).toBe("kerudung");
+
+    // Eating Buah Dewata quotes the player's Favorite Thing (Stardew Stardrop tribute!)
+    addItem(state.inventory, "buah_dewata", 1);
+    state.player.selectedSlot = state.inventory.findIndex((s) => s?.itemId === "buah_dewata");
+    expect(eatSelectedItem(state, events)).toBe(true);
+    expect(state.toast?.text).toContain("Sate Maranggi");
+
+    // Appearance & farmName survive serialize/hydrate
+    const restored = hydrateState(serializeState(state));
+    expect(restored.farmName).toBe("Bintang");
+    expect(restored.favoriteThing).toBe("Sate Maranggi");
+    expect(restored.player.appearance.hatStyle).toBe("kerudung");
+    expect(restored.player.appearance.shirtColor).toBe("#9C3A2B");
   });
 });

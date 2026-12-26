@@ -1,25 +1,32 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import { HorseIcon } from "./HudIcons";
 
 interface TouchControlsProps {
   visible: boolean;
   actionLabel: string;
   isFishingReeling: boolean;
+  mountOwned: boolean;
+  mounted: boolean;
   onMoveVector: (dx: number, dy: number) => void;
   onPrimaryPress: () => void;
   onFishHoldChange: (holding: boolean) => void;
   onOpenBag: () => void;
+  onToggleMount: () => void;
 }
 
 export function TouchControls({
   visible,
   actionLabel,
   isFishingReeling,
+  mountOwned,
+  mounted,
   onMoveVector,
   onPrimaryPress,
   onFishHoldChange,
   onOpenBag,
+  onToggleMount,
 }: TouchControlsProps) {
   const padRef = useRef<HTMLDivElement | null>(null);
   const pointerIdRef = useRef<number | null>(null);
@@ -82,16 +89,32 @@ export function TouchControls({
         />
       </div>
 
-      {/* Right Action Cluster (vertical stack so center prompt has clear open air on narrow phones!) */}
-      <div className="pointer-events-auto flex flex-col items-end gap-2.5">
-        <button
-          type="button"
-          onClick={onOpenBag}
-          aria-label="Buka kantong barang"
-          className="h-11 min-w-12 px-3 rounded-lg border-2 border-[#C7A675] bg-[#2C1F17]/95 text-[#F4E7CF] text-xs font-bold active:scale-95 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E8B44C]"
-        >
-          Tas
-        </button>
+      {/* Right Action Cluster */}
+      <div className="pointer-events-auto flex flex-col items-end gap-2">
+        <div className="flex items-center gap-2">
+          {mountOwned && (
+            <button
+              type="button"
+              onClick={onToggleMount}
+              aria-label={mounted ? "Turun dari Kuda" : "Naik Kuda"}
+              className={`h-11 min-w-11 px-2.5 rounded-lg border-2 text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition-transform ${
+                mounted
+                  ? "border-[#E8B44C] bg-[#C98A1A] text-[#1E130C]"
+                  : "border-[#C7A675] bg-[#2C1F17]/95 text-[#F4E7CF]"
+              }`}
+            >
+              <HorseIcon size={16} />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onOpenBag}
+            aria-label="Buka kantong barang"
+            className="h-11 min-w-12 px-3 rounded-lg border-2 border-[#C7A675] bg-[#2C1F17]/95 text-[#F4E7CF] text-xs font-bold active:scale-95 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E8B44C]"
+          >
+            Tas
+          </button>
+        </div>
 
         <button
           type="button"

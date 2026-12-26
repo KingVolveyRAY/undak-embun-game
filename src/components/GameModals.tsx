@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { VoiceProfile, gameAudio } from "@/game/audio";
 import {
   COOKING_RECIPES,
   ITEMS,
@@ -64,7 +65,33 @@ export function GameModals({
   const [warungTab, setWarungTab] = useState<"beli" | "jual">("beli");
   const [bagSelected, setBagSelected] = useState<number>(state.player.selectedSlot);
 
-  // Leaderboard live Neon state (loading / empty / error)
+  // Typewriter pixelated speech state for NPC dialogue
+  const [typedChars, setTypedChars] = useState(0);
+
+  useEffect(() => {
+    if (modal !== "npc" || !npcDialog) {
+      gameAudio.stopVoiceChatter();
+      return;
+    }
+    setTypedChars(0);
+    const full = npcDialog.line;
+    const voice = (npcDialog.npcId as VoiceProfile) || "narrator";
+    let idx = 0;
+    const id = window.setInterval(() => {
+      idx += 1;
+      setTypedChars(idx);
+      if (idx % 2 === 1 && idx <= full.length) {
+        gameAudio.playVoiceSyllable(voice, full[idx - 1]);
+      }
+      if (idx >= full.length) {
+        window.clearInterval(id);
+      }
+    }, 28);
+    return () => {
+      window.clearInterval(id);
+      gameAudio.stopVoiceChatter();
+    };
+  }, [modal, npcDialog]);
   const [lbState, setLbState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [lbEntries, setLbEntries] = useState<LeaderboardEntry[]>([]);
   const [lbError, setLbError] = useState<string>("");
@@ -884,7 +911,16 @@ export function GameModals({
                     <p className="text-xs font-bold text-[#9C4327]">
                       Keakraban: {Math.floor(npc.hearts)} / 5 Hati
                     </p>
-                    <p className="pt-1 text-sm leading-relaxed text-[#231811]">{npcDialog.line}</p>
+                    <p
+                      onClick={() => setTypedChars(npcDialog.line.length)}
+                      className="pt-1 text-sm leading-relaxed text-[#231811] cursor-pointer min-h-[2.6rem]"
+                      title="Klik untuk tampilkan seluruh kalimat"
+                    >
+                      {npcDialog.line.slice(0, typedChars)}
+                      {typedChars < npcDialog.line.length && (
+                        <span className="inline-block w-1.5 h-3.5 ml-0.5 bg-[#245A40] align-middle animate-pulse" />
+                      )}
+                    </p>
                   </div>
                 </div>
                 <p className="text-xs text-[#543E2D]">

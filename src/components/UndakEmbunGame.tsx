@@ -25,6 +25,7 @@ import {
   upgradeTool,
 } from "@/game/engine";
 import { computeCamera, renderGame } from "@/game/renderer";
+import { preloadSprites } from "@/game/spriteLoader";
 import { FarmerProfile, FloatingText, GameState, Particle, SerializedSave, ToolKind } from "@/game/types";
 import { TILE_SIZE } from "@/game/worldGen";
 import { GameModals } from "./GameModals";
@@ -73,10 +74,13 @@ export default function UndakEmbunGame() {
 
   useEffect(() => {
     modalRef.current = activeModal;
+    gameAudio.setDucked(Boolean(activeModal));
+    if (!activeModal) gameAudio.stopVoiceChatter();
   }, [activeModal]);
 
   // Detect touch-capable device or narrow mobile viewport automatically (and update on resize!)
   useEffect(() => {
+    preloadSprites();
     if (typeof window === "undefined") return;
     const syncTouch = () => {
       const hasTouch = "ontouchstart" in window || navigator.maxTouchPoints > 0 || window.innerWidth < 900;
@@ -195,6 +199,8 @@ export default function UndakEmbunGame() {
       for (const ev of events) {
         if (ev.type === "sound" && ev.sound) {
           gameAudio.play(ev.sound);
+        } else if (ev.type === "voice" && ev.voice && ev.voiceText) {
+          gameAudio.playVoicePhrase(ev.voice, ev.voiceText);
         } else if (ev.type === "float" && ev.text && ev.x !== undefined && ev.y !== undefined) {
           floatsRef.current.push({
             id: nextFloatId.current++,
@@ -958,37 +964,49 @@ export default function UndakEmbunGame() {
         onOpenModal={(m) => setActiveModal(m)}
         onBuy={(id) => {
           const evs: EngineEvent[] = [];
-          buyFromWarung(stateRef.current, id, 1, evs);
+          if (buyFromWarung(stateRef.current, id, 1, evs)) {
+            gameAudio.playVoicePhrase("bu_sari", "terima kasih nak", 5);
+          }
           handleEngineEvents(evs);
           forceHud();
         }}
         onSell={(idx) => {
           const evs: EngineEvent[] = [];
-          sellToWarung(stateRef.current, idx, evs);
+          if (sellToWarung(stateRef.current, idx, evs)) {
+            gameAudio.playVoicePhrase("bu_sari", "laris manis", 4);
+          }
           handleEngineEvents(evs);
           forceHud();
         }}
         onDepositShipping={(idx) => {
           const evs: EngineEvent[] = [];
-          depositShippingBin(stateRef.current, idx, evs);
+          if (depositShippingBin(stateRef.current, idx, evs)) {
+            gameAudio.playVoicePhrase("narrator", "siap jual besok", 4);
+          }
           handleEngineEvents(evs);
           forceHud();
         }}
         onCook={(recipeId) => {
           const evs: EngineEvent[] = [];
-          cookRecipe(stateRef.current, recipeId, evs);
+          if (cookRecipe(stateRef.current, recipeId, evs)) {
+            gameAudio.playVoicePhrase("narrator", "masakan matang harum", 5);
+          }
           handleEngineEvents(evs);
           forceHud();
         }}
         onUpgradeTool={(tool: ToolKind) => {
           const evs: EngineEvent[] = [];
-          upgradeTool(stateRef.current, tool, evs);
+          if (upgradeTool(stateRef.current, tool, evs)) {
+            gameAudio.playVoicePhrase("kang_asep", "mantap alat barumu", 5);
+          }
           handleEngineEvents(evs);
           forceHud();
         }}
         onCompleteQuest={(qid) => {
           const evs: EngineEvent[] = [];
-          completeQuest(stateRef.current, qid, evs);
+          if (completeQuest(stateRef.current, qid, evs)) {
+            gameAudio.playVoicePhrase("pak_lurah", "bagus sekali warga senang", 6);
+          }
           handleEngineEvents(evs);
           forceHud();
         }}

@@ -56,8 +56,10 @@ export type ModalKind =
   | "bag"
   | "npc";
 
+import type { VoiceProfile } from "./audio";
+
 export interface EngineEvent {
-  type: "sound" | "float" | "particle" | "modal" | "save" | "npc_dialog";
+  type: "sound" | "float" | "particle" | "modal" | "save" | "npc_dialog" | "voice";
   sound?:
     | "dig"
     | "water"
@@ -81,6 +83,8 @@ export interface EngineEvent {
   modal?: ModalKind;
   npcId?: string;
   npcLine?: string;
+  voice?: VoiceProfile;
+  voiceText?: string;
 }
 
 export interface MoveInput {
@@ -683,10 +687,11 @@ export function performPrimaryAction(state: GameState, events: EngineEvent[]): v
 
   // 3. Animal petting
   if (prompt?.animal) {
+    const animalVoice: VoiceProfile = prompt.animal.kind === "bebek" ? "bebek" : "ayam";
     if (!prompt.animal.pettedToday) {
       prompt.animal.pettedToday = true;
       prompt.animal.hearts = Math.min(5, prompt.animal.hearts + 1);
-      events.push({ type: "sound", sound: "pet" });
+      events.push({ type: "voice", voice: animalVoice, voiceText: prompt.animal.kind === "bebek" ? "kwek kwek" : "petok petok" });
       events.push({ type: "particle", x: prompt.animal.x, y: prompt.animal.y - 10, particleKind: "heart" });
       events.push({
         type: "float",
@@ -696,6 +701,7 @@ export function performPrimaryAction(state: GameState, events: EngineEvent[]): v
         color: "#FDE68A",
       });
     } else {
+      events.push({ type: "voice", voice: animalVoice, voiceText: "pek" });
       events.push({
         type: "float",
         x: prompt.animal.x,
@@ -973,10 +979,12 @@ function handlePropInteraction(state: GameState, prop: WorldProp, events: Engine
       return;
 
     case "tungku":
+      events.push({ type: "voice", voice: "narrator", voiceText: "tungku pawon hangat" });
       events.push({ type: "modal", modal: "cooking" });
       return;
 
     case "storage_chest":
+      events.push({ type: "voice", voice: "narrator", voiceText: "peti kayu jati" });
       events.push({ type: "modal", modal: "chest" });
       return;
 
@@ -985,14 +993,17 @@ function handlePropInteraction(state: GameState, prop: WorldProp, events: Engine
         state.player.sippedTeaToday = true;
         state.player.stamina = Math.min(state.player.maxStamina, state.player.stamina + 20);
         events.push({ type: "sound", sound: "harvest" });
+        events.push({ type: "voice", voice: "narrator", voiceText: "segar teh melati" });
         events.push({ type: "float", x: cx, y: cy - 12, text: "+20 Tenaga (Teh Melati)", color: "#86EFAC" });
       } else {
+        events.push({ type: "voice", voice: "narrator", voiceText: "besok seduh lagi" });
         state.toast = { text: "Teko teh melati sudah dinikmati hari ini. Besok seduh lagi ya.", timer: 2.2 };
       }
       return;
 
     case "window": {
       const seasonMeta = SEASONS[state.season];
+      events.push({ type: "voice", voice: "narrator", voiceText: `langit ${seasonMeta.name} ${state.weather}` });
       state.toast = {
         text: `Langit ${seasonMeta.name}: cuaca ${state.weather}. ${seasonMeta.description}`,
         timer: 3.4,
@@ -1003,24 +1014,29 @@ function handlePropInteraction(state: GameState, prop: WorldProp, events: Engine
     case "well":
       state.player.waterCharge = state.player.maxWaterCharge;
       events.push({ type: "sound", sound: "water" });
+      events.push({ type: "voice", voice: "narrator", voiceText: "air gembor penuh" });
       events.push({ type: "particle", x: cx, y: cy, particleKind: "water" });
       events.push({ type: "float", x: cx, y: cy - 14, text: "Air Gembor Penuh!", color: "#7DD3FC" });
       return;
 
     case "warung":
+      events.push({ type: "voice", voice: "bu_sari", voiceText: "mari mampir ke warung" });
       events.push({ type: "modal", modal: "warung" });
       return;
 
     case "forge":
+      events.push({ type: "voice", voice: "kang_asep", voiceText: "ayo tempa alatmu" });
       events.push({ type: "modal", modal: "forge" });
       return;
 
     case "shipping_basket":
+      events.push({ type: "voice", voice: "narrator", voiceText: "keranjang koperasi desa" });
       events.push({ type: "modal", modal: "shipping" });
       return;
 
     case "leuit": {
       const totalShip = state.shippingBin.reduce((s, i) => s + i.qty, 0);
+      events.push({ type: "voice", voice: "mbah_karso", voiceText: "lumbung leuit padi" });
       state.toast = {
         text: `Leuit Lumbung Padi: ${state.stats.cropsHarvested} panen tercatat, ${totalShip} barang di Keranjang Koperasi.`,
         timer: 3.0,
@@ -1029,11 +1045,13 @@ function handlePropInteraction(state: GameState, prop: WorldProp, events: Engine
     }
 
     case "notice_board":
+      events.push({ type: "voice", voice: "pak_lurah", voiceText: "pesanan warga desa" });
       events.push({ type: "modal", modal: "quests" });
       return;
 
     case "pos_ronda":
       events.push({ type: "sound", sound: "kentongan" });
+      events.push({ type: "voice", voice: "pak_lurah", voiceText: "papan panen desa" });
       events.push({ type: "float", x: cx, y: cy - 16, text: "Tok... Tok... Tok!", color: "#FDE68A" });
       events.push({ type: "modal", modal: "leaderboard" });
       return;
@@ -1044,8 +1062,10 @@ function handlePropInteraction(state: GameState, prop: WorldProp, events: Engine
         state.player.stamina = Math.min(state.player.maxStamina, state.player.stamina + 30);
         state.timeMinutes = Math.min(1500, state.timeMinutes + 25);
         events.push({ type: "sound", sound: "harvest" });
+        events.push({ type: "voice", voice: "narrator", voiceText: "rehat sejenak di saung" });
         events.push({ type: "float", x: cx, y: cy - 16, text: "Rehat di Saung (+30 Tenaga)", color: "#86EFAC" });
       } else {
+        events.push({ type: "voice", voice: "narrator", voiceText: "angin sepoi saung" });
         state.toast = { text: "Angin sepoi di Saung sangat sejuk. Kamu sudah rehat hari ini.", timer: 2.4 };
       }
       return;

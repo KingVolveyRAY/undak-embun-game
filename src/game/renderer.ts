@@ -1,5 +1,6 @@
 import { CROPS } from "./catalog";
 import { TargetPrompt } from "./engine";
+import { SpriteKey, getSprite, preloadSprites } from "./spriteLoader";
 import {
   AnimalEntity,
   FloatingText,
@@ -34,129 +35,14 @@ const RAIN_DROPS = Array.from({ length: 90 }, (_, i) => ({
   len: 10 + (i % 3) * 4,
 }));
 
-function hash2(x: number, y: number): number {
-  const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-  return n - Math.floor(n);
-}
-
-const SEASON_PALETTES: Record<
+const SEASON_EDGE: Record<
   SeasonId,
-  {
-    grassBase: string;
-    grassPatch: string;
-    grassShadow: string;
-    lushBase: string;
-    lushPatch: string;
-    bladeLight: string;
-    bladeMid: string;
-    dirtBase: string;
-    dirtMid: string;
-    dirtEdge: string;
-    soil: string;
-    soilDark: string;
-    soilTilled: string;
-    soilWet: string;
-    leafDark: string;
-    leafMid: string;
-    leafLight: string;
-    leafTip: string;
-    petal: string;
-    flowerA: string;
-    flowerB: string;
-  }
+  { grassEdge: string; grassBlade: string; petal: string; grassKey: SpriteKey }
 > = {
-  rendeng: {
-    grassBase: "#5E9643",
-    grassPatch: "#558C3C",
-    grassShadow: "#487B34",
-    lushBase: "#477E39",
-    lushPatch: "#3F7333",
-    bladeLight: "#87C15D",
-    bladeMid: "#6CA84D",
-    dirtBase: "#CFA674",
-    dirtMid: "#BD925F",
-    dirtEdge: "#9E7546",
-    soil: "#7E6440",
-    soilDark: "#695131",
-    soilTilled: "#5A3D23",
-    soilWet: "#362516",
-    leafDark: "#1F4F2D",
-    leafMid: "#2F7240",
-    leafLight: "#539F4E",
-    leafTip: "#86C968",
-    petal: "#FEFCE8",
-    flowerA: "#FDE047",
-    flowerB: "#F8FAFC",
-  },
-  gadu: {
-    grassBase: "#829A41",
-    grassPatch: "#778F3A",
-    grassShadow: "#637A30",
-    lushBase: "#638034",
-    lushPatch: "#57732D",
-    bladeLight: "#B6C95E",
-    bladeMid: "#94AB49",
-    dirtBase: "#D8B07B",
-    dirtMid: "#C59A64",
-    dirtEdge: "#A67C4B",
-    soil: "#8F7047",
-    soilDark: "#795C37",
-    soilTilled: "#654527",
-    soilWet: "#3C2917",
-    leafDark: "#2A5826",
-    leafMid: "#478234",
-    leafLight: "#76B045",
-    leafTip: "#A6D45E",
-    petal: "#FDE68A",
-    flowerA: "#FB923C",
-    flowerB: "#FEF08A",
-  },
-  pancaroba: {
-    grassBase: "#8A8245",
-    grassPatch: "#7E763E",
-    grassShadow: "#696233",
-    lushBase: "#676938",
-    lushPatch: "#5C5F31",
-    bladeLight: "#B7AA5A",
-    bladeMid: "#9A8F4A",
-    dirtBase: "#CFA06D",
-    dirtMid: "#BC8A57",
-    dirtEdge: "#9A6D40",
-    soil: "#84623F",
-    soilDark: "#6D4F31",
-    soilTilled: "#5D3E23",
-    soilWet: "#382415",
-    leafDark: "#454C24",
-    leafMid: "#726B2F",
-    leafLight: "#AA8F3E",
-    leafTip: "#D7B454",
-    petal: "#FDBA74",
-    flowerA: "#F97316",
-    flowerB: "#FDE68A",
-  },
-  labuh: {
-    grassBase: "#4C864A",
-    grassPatch: "#447C42",
-    grassShadow: "#376B37",
-    lushBase: "#376E3F",
-    lushPatch: "#306238",
-    bladeLight: "#6DB163",
-    bladeMid: "#579652",
-    dirtBase: "#B69267",
-    dirtMid: "#A27E54",
-    dirtEdge: "#83633E",
-    soil: "#6B5437",
-    soilDark: "#57432B",
-    soilTilled: "#4A331E",
-    soilWet: "#2A1C10",
-    leafDark: "#184229",
-    leafMid: "#25603C",
-    leafLight: "#428D50",
-    leafTip: "#6BB46B",
-    petal: "#BAE6FD",
-    flowerA: "#93C5FD",
-    flowerB: "#F8FAFC",
-  },
+  rendeng: { grassEdge: "#56853C", grassBlade: "#80B556", petal: "#FEFCE8", grassKey: "tile_grass_rendeng" },
+  gadu: { grassEdge: "#A88D34", grassBlade: "#CFAF46", petal: "#FDE68A", grassKey: "tile_grass_gadu" },
+  pancaroba: { grassEdge: "#B56A2C", grassBlade: "#D98A42", petal: "#FDBA74", grassKey: "tile_grass_pancaroba" },
+  labuh: { grassEdge: "#447A46", grassBlade: "#6CA864", petal: "#BAE6FD", grassKey: "tile_grass_labuh" },
 };
 
 export interface RenderContextData {
@@ -176,7 +62,6 @@ export function computeCamera(
   viewH: number,
 ): { camX: number; camY: number; zoom: number } {
   const minSide = Math.min(viewW, viewH);
-  // Prefer crisp pixel multiples / clean scaling to keep sprites razor-sharp
   let zoom = 2;
   if (viewW >= 1280) zoom = 2;
   else if (viewW >= 900) zoom = 2;
@@ -213,9 +98,10 @@ export function renderGame(
   height: number,
   data: RenderContextData,
 ): void {
+  preloadSprites();
   const { state, prompt, particles, floatingTexts, timeSec, zoom, camX, camY } = data;
   const map = getMap(state.scene);
-  const pal = SEASON_PALETTES[state.season];
+  const seasonInfo = SEASON_EDGE[state.season];
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -231,35 +117,44 @@ export function renderGame(
   const startTy = Math.max(0, Math.floor(camY / TILE_SIZE) - 1);
   const endTy = Math.min(map.height - 1, Math.ceil((camY + height / zoom) / TILE_SIZE) + 1);
 
-  // 1. Ground Tiles + Seamless Organic Auto-Tiling Borders
+  // 1. Rich Textured Ground Tiles (4x4 non-repeating 128px painterly pixel atlases!)
   for (let ty = startTy; ty <= endTy; ty++) {
     for (let tx = startTx; tx <= endTx; tx++) {
-      drawGroundTile(ctx, map, tx, ty, pal, timeSec);
+      drawGroundTile(ctx, map, tx, ty, seasonInfo, timeSec);
     }
   }
 
-  // 1b. Unified Interior Batik Kawung Centerpiece Carpet inside Rumah Limasan
+  // 1b. Unified Interior Woven Batik Kawung Carpet inside Rumah Limasan
   if (state.scene === "rumah") {
-    drawRumahBatikRug(ctx);
+    const rug = getSprite("interior_rug");
+    const rx = 4 * TILE_SIZE;
+    const ry = 4 * TILE_SIZE;
+    const rw = 5 * TILE_SIZE;
+    const rh = 3 * TILE_SIZE;
+    ctx.fillStyle = "rgba(25, 14, 8, 0.24)";
+    ctx.fillRect(rx + 4, ry + 5, rw - 6, rh - 6);
+    if (rug) {
+      ctx.drawImage(rug, rx, ry, rw, rh);
+    }
   }
 
-  // 2. Sawah Plots (tilled furrowed beds, water sky reflection, animated crops)
+  // 2. Sawah Plots (tilled soil, wet rice-paddy shine, animated crops)
   if (state.scene === "desa") {
     for (let ty = startTy; ty <= endTy; ty++) {
       for (let tx = startTx; tx <= endTx; tx++) {
         const plot = state.plots[`${tx},${ty}`];
         if (!plot) continue;
-        drawPlot(ctx, tx, ty, plot, pal, timeSec);
+        drawPlot(ctx, tx, ty, plot, timeSec);
       }
     }
   }
 
-  // 3. Target Tile Selection Outline (crisp corner brackets!)
+  // 3. Target Tile Selection Brackets
   if (prompt && !state.fishing.active) {
     const px = prompt.tx * TILE_SIZE;
     const py = prompt.ty * TILE_SIZE;
     ctx.save();
-    ctx.strokeStyle = "rgba(254, 240, 138, 0.9)";
+    ctx.strokeStyle = "rgba(254, 240, 138, 0.92)";
     ctx.lineWidth = 2;
     const c = 7;
     ctx.beginPath();
@@ -281,7 +176,7 @@ export function renderGame(
     ctx.stroke();
   }
 
-  // 5. Y-Sorted Renderables
+  // 5. Y-Sorted Renderables (Buildings, Trees, Props, Animals, Pests, NPCs, Player)
   interface Drawable {
     sortY: number;
     draw: () => void;
@@ -299,7 +194,7 @@ export function renderGame(
       prop.kind === "egg_bebek";
     drawables.push({
       sortY: isFlat ? baseY - 24 : baseY,
-      draw: () => drawProp(ctx, prop, pal, timeSec, state),
+      draw: () => drawProp(ctx, prop, timeSec, state),
     });
   }
 
@@ -363,7 +258,7 @@ export function renderGame(
   }
   ctx.globalAlpha = 1;
 
-  // 8. Ambient Life: Dragonflies & Petals (Day), Kunang-kunang Fireflies (Night)
+  // 8. Ambient Dragonflies / Petals (Day) & Fireflies (Night)
   if (state.scene === "desa") {
     const isNight = state.timeMinutes >= 1110;
     for (const fly of AMBIENT_FLIES) {
@@ -371,7 +266,7 @@ export function renderGame(
       const fy = fly.y + Math.cos(timeSec * fly.speed * 0.8 + fly.phase) * 14;
       if (isNight) {
         const glow = 0.35 + 0.65 * Math.abs(Math.sin(timeSec * 2.6 + fly.phase));
-        ctx.fillStyle = `rgba(253, 224, 71, ${glow * 0.3})`;
+        ctx.fillStyle = `rgba(253, 224, 71, ${glow * 0.32})`;
         ctx.beginPath();
         ctx.arc(fx, fy, 6, 0, Math.PI * 2);
         ctx.fill();
@@ -380,7 +275,7 @@ export function renderGame(
       } else if (state.weather !== "hujan") {
         const dx = (fly.x + timeSec * 14 * fly.speed) % (DESA_MAP.width * TILE_SIZE);
         const dy = (fly.y + Math.sin(timeSec * 1.4 + fly.phase) * 12) % (DESA_MAP.height * TILE_SIZE);
-        ctx.fillStyle = pal.petal;
+        ctx.fillStyle = seasonInfo.petal;
         ctx.globalAlpha = 0.72;
         ctx.fillRect(dx, dy, 3, 2);
         ctx.globalAlpha = 1;
@@ -388,7 +283,7 @@ export function renderGame(
     }
   }
 
-  // 9. Day-Night Lighting & Warm Lantern Pools
+  // 9. Day-Night Lighting & Warm Lantern Glow Pools
   drawLightingOverlay(ctx, state, camX, camY, width / zoom, height / zoom, timeSec);
 
   // 10. Floating feedback text
@@ -406,7 +301,7 @@ export function renderGame(
 
   ctx.restore();
 
-  // 11. Screen-space Tropical Rain Overlay
+  // 11. Screen-space Tropical Rain
   if (state.scene === "desa" && (state.weather === "hujan" || state.weather === "gerimis")) {
     const count = state.weather === "hujan" ? RAIN_DROPS.length : Math.floor(RAIN_DROPS.length * 0.45);
     ctx.save();
@@ -438,187 +333,159 @@ function isWaterLike(g: GroundType | null): boolean {
   return g === "water_pond" || g === "irrigation" || g === "bamboo_bridge";
 }
 
+function drawAtlasSlice(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  tx: number,
+  ty: number,
+  x: number,
+  y: number,
+): void {
+  const sx = (tx % 4) * 32;
+  const sy = (ty % 4) * 32;
+  ctx.drawImage(img, sx, sy, 32, 32, x, y, TILE_SIZE + 0.6, TILE_SIZE + 0.6);
+}
+
 function drawGroundTile(
   ctx: CanvasRenderingContext2D,
   map: MapData,
   tx: number,
   ty: number,
-  pal: (typeof SEASON_PALETTES)[SeasonId],
+  seasonInfo: (typeof SEASON_EDGE)[SeasonId],
   timeSec: number,
 ): void {
   const g = map.ground[ty][tx];
   const x = tx * TILE_SIZE;
   const y = ty * TILE_SIZE;
-  const S = TILE_SIZE + 0.6; // Eliminate subpixel seams completely!
-  const h = hash2(tx, ty);
-  const h2 = hash2(tx * 3 + 5, ty * 7 + 2);
+  const S = TILE_SIZE + 0.6;
 
   switch (g) {
     case "grass":
     case "grass_lush": {
-      const isLush = g === "grass_lush";
-      ctx.fillStyle = isLush ? pal.lushBase : pal.grassBase;
-      ctx.fillRect(x, y, S, S);
-
-      // Organic dappled lawn patches (no rigid checkerboard!)
-      if (h > 0.32) {
-        ctx.fillStyle = isLush ? pal.lushPatch : pal.grassPatch;
-        const px = x + Math.floor(h * 14);
-        const py = y + Math.floor(h2 * 14);
-        ctx.fillRect(px, py, 14, 10);
-        ctx.fillRect(px + 2, py - 2, 10, 14);
+      const img = getSprite(seasonInfo.grassKey);
+      if (img) {
+        drawAtlasSlice(ctx, img, tx, ty, x, y);
+        if (g === "grass_lush") {
+          ctx.fillStyle = "rgba(18, 44, 18, 0.14)";
+          ctx.fillRect(x, y, S, S);
+        }
+      } else {
+        ctx.fillStyle = seasonInfo.grassEdge;
+        ctx.fillRect(x, y, S, S);
       }
+      break;
+    }
 
-      // Layered grass blades & clover specks
-      if (h > 0.25) {
-        const bx = x + Math.floor(h * 20) + 4;
-        const by = y + Math.floor(h2 * 18) + 6;
-        ctx.fillStyle = pal.grassShadow;
-        ctx.fillRect(bx, by + 3, 6, 2);
-        ctx.fillStyle = pal.bladeMid;
-        ctx.fillRect(bx, by, 2, 4);
-        ctx.fillRect(bx + 3, by + 1, 2, 3);
-        ctx.fillStyle = pal.bladeLight;
-        ctx.fillRect(bx + 1, by - 1, 2, 3);
-        ctx.fillRect(bx + 4, by, 2, 2);
+    case "dirt_path": {
+      const img = getSprite("tile_dirt");
+      if (img) {
+        drawAtlasSlice(ctx, img, tx, ty, x, y);
+      } else {
+        ctx.fillStyle = "#CFA674";
+        ctx.fillRect(x, y, S, S);
       }
-      if (h2 < 0.14) {
-        ctx.fillStyle = h < 0.5 ? pal.flowerA : pal.flowerB;
-        ctx.fillRect(x + Math.floor(h * 22) + 4, y + Math.floor(h2 * 120) + 6, 3, 3);
+      // Organic painterly grass edge fringe where dirt meets grass (eliminates boxy straight paths!)
+      const nTop = getNeighbor(map, tx, ty - 1);
+      const nBot = getNeighbor(map, tx, ty + 1);
+      const nLeft = getNeighbor(map, tx - 1, ty);
+      const nRight = getNeighbor(map, tx + 1, ty);
+      const grassImg = getSprite(seasonInfo.grassKey);
+      const drawEdgeTuft = (ex: number, ey: number, ew: number, eh: number) => {
+        if (grassImg) {
+          ctx.drawImage(grassImg, (tx % 4) * 32, (ty % 4) * 32, ew, eh, ex, ey, ew, eh);
+        } else {
+          ctx.fillStyle = seasonInfo.grassEdge;
+          ctx.fillRect(ex, ey, ew, eh);
+        }
+      };
+      if (isGrassLike(nTop)) {
+        drawEdgeTuft(x, y, 32, 3);
+        drawEdgeTuft(x + 3, y + 3, 9, 3);
+        drawEdgeTuft(x + 17, y + 3, 11, 2);
+      }
+      if (isGrassLike(nBot)) {
+        drawEdgeTuft(x, y + 29, 32, 4);
+        drawEdgeTuft(x + 5, y + 26, 10, 3);
+        drawEdgeTuft(x + 19, y + 27, 9, 3);
+      }
+      if (isGrassLike(nLeft)) {
+        drawEdgeTuft(x, y, 3, 32);
+        drawEdgeTuft(x + 3, y + 5, 3, 9);
+        drawEdgeTuft(x + 3, y + 18, 2, 9);
+      }
+      if (isGrassLike(nRight)) {
+        drawEdgeTuft(x + 29, y, 4, 32);
+        drawEdgeTuft(x + 26, y + 4, 3, 10);
+        drawEdgeTuft(x + 27, y + 18, 3, 9);
+      }
+      break;
+    }
+
+    case "stone_path": {
+      const img = getSprite("tile_stone_path");
+      if (img) {
+        ctx.drawImage(img, 0, 0, img.width, img.height, x, y, S, S);
+      } else {
+        ctx.fillStyle = "#8C8377";
+        ctx.fillRect(x, y, S, S);
       }
       break;
     }
 
     case "terrace_soil": {
-      ctx.fillStyle = pal.soil;
-      ctx.fillRect(x, y, S, S);
-      // Organic soil mottling & subtle sunken paddy terrace frame
-      if (h > 0.35) {
-        ctx.fillStyle = pal.soilDark;
-        ctx.fillRect(x + Math.floor(h * 14) + 2, y + Math.floor(h2 * 14) + 3, 10, 6);
+      const img = getSprite("tile_sawah");
+      if (img) {
+        drawAtlasSlice(ctx, img, tx, ty, x, y);
+      } else {
+        ctx.fillStyle = "#7E6440";
+        ctx.fillRect(x, y, S, S);
       }
-      // Subtle top/left ridge border where terrace meets non-soil
+      // Subtle raised bund rim around sawah edges
       const top = getNeighbor(map, tx, ty - 1);
       const left = getNeighbor(map, tx - 1, ty);
       const right = getNeighbor(map, tx + 1, ty);
       if (top !== "terrace_soil") {
-        ctx.fillStyle = pal.grassShadow;
+        ctx.fillStyle = "rgba(42, 26, 14, 0.35)";
         ctx.fillRect(x, y, S, 3);
       }
       if (left !== "terrace_soil") {
-        ctx.fillStyle = "#5B452A";
+        ctx.fillStyle = "rgba(42, 26, 14, 0.28)";
         ctx.fillRect(x, y, 2, S);
       }
       if (right !== "terrace_soil") {
-        ctx.fillStyle = "#5B452A";
+        ctx.fillStyle = "rgba(42, 26, 14, 0.28)";
         ctx.fillRect(x + TILE_SIZE - 2, y, 2, S);
       }
       break;
     }
 
     case "terrace_wall": {
-      // Galengan / Pematang sawah berundak (lush green top embankment + mossy river-stone retaining wall)
-      ctx.fillStyle = pal.grassBase;
-      ctx.fillRect(x, y, S, 10);
-      ctx.fillStyle = pal.bladeLight;
-      ctx.fillRect(x + 2, y + 6, TILE_SIZE - 4, 3);
-      ctx.fillStyle = "#4A433B";
-      ctx.fillRect(x, y + 10, S, TILE_SIZE - 9.4);
-      // Hand-fitted river stones with mortar shadow
-      ctx.fillStyle = "#7D7468";
-      ctx.fillRect(x + 2, y + 12, 13, 8);
-      ctx.fillRect(x + 17, y + 12, 13, 8);
-      ctx.fillRect(x + 1, y + 22, 10, 8);
-      ctx.fillRect(x + 13, y + 22, 17, 8);
-      ctx.fillStyle = "#9A9184";
-      ctx.fillRect(x + 3, y + 13, 10, 3);
-      ctx.fillRect(x + 18, y + 13, 10, 3);
-      ctx.fillRect(x + 15, y + 23, 12, 3);
-      // Hanging moss tufts
-      ctx.fillStyle = pal.leafMid;
-      ctx.fillRect(x + 5, y + 10, 6, 4);
-      ctx.fillRect(x + 21, y + 10, 5, 3);
-      break;
-    }
-
-    case "dirt_path": {
-      ctx.fillStyle = pal.dirtBase;
-      ctx.fillRect(x, y, S, S);
-      // Warm organic soil patches & scattered pebbles (no grid seams!)
-      if (h > 0.28) {
-        ctx.fillStyle = pal.dirtMid;
-        ctx.fillRect(x + Math.floor(h * 14) + 2, y + Math.floor(h2 * 14) + 4, 12, 7);
+      const img = getSprite("tile_terrace_wall");
+      if (img) {
+        ctx.drawImage(img, 0, 0, img.width, img.height, x, y, S, S);
+      } else {
+        ctx.fillStyle = "#6B6359";
+        ctx.fillRect(x, y, S, S);
       }
-      if (h2 > 0.55) {
-        ctx.fillStyle = pal.dirtEdge;
-        ctx.fillRect(x + Math.floor(h2 * 22) + 4, y + Math.floor(h * 20) + 6, 3, 2);
-        ctx.fillRect(x + Math.floor(h * 18) + 6, y + Math.floor(h2 * 20) + 8, 2, 2);
-      }
-
-      // Organic grass edge fringe where dirt meets grass!
-      const nTop = getNeighbor(map, tx, ty - 1);
-      const nBot = getNeighbor(map, tx, ty + 1);
-      const nLeft = getNeighbor(map, tx - 1, ty);
-      const nRight = getNeighbor(map, tx + 1, ty);
-      ctx.fillStyle = pal.grassBase;
-      if (isGrassLike(nTop)) {
-        ctx.fillRect(x, y, S, 4);
-        ctx.fillRect(x + 4, y + 4, 8, 3);
-        ctx.fillRect(x + 18, y + 4, 10, 2);
-      }
-      if (isGrassLike(nBot)) {
-        ctx.fillRect(x, y + TILE_SIZE - 4, S, 5);
-        ctx.fillRect(x + 6, y + TILE_SIZE - 6, 9, 3);
-        ctx.fillRect(x + 20, y + TILE_SIZE - 6, 7, 3);
-      }
-      if (isGrassLike(nLeft)) {
-        ctx.fillRect(x, y, 4, S);
-        ctx.fillRect(x + 4, y + 6, 3, 9);
-        ctx.fillRect(x + 4, y + 19, 2, 8);
-      }
-      if (isGrassLike(nRight)) {
-        ctx.fillRect(x + TILE_SIZE - 4, y, 5, S);
-        ctx.fillRect(x + TILE_SIZE - 6, y + 5, 3, 8);
-        ctx.fillRect(x + TILE_SIZE - 6, y + 18, 3, 9);
-      }
-      break;
-    }
-
-    case "stone_path": {
-      ctx.fillStyle = pal.dirtMid;
-      ctx.fillRect(x, y, S, S);
-      // Warm hand-laid Javanese river cobblestones
-      const drawStone = (sx: number, sy: number, sw: number, sh: number) => {
-        ctx.fillStyle = "#5F584F";
-        ctx.fillRect(sx, sy + 1, sw, sh);
-        ctx.fillStyle = "#8C8377";
-        ctx.fillRect(sx, sy, sw, sh - 1);
-        ctx.fillStyle = "#ACA396";
-        ctx.fillRect(sx + 1, sy + 1, sw - 3, 3);
-      };
-      drawStone(x + 2, y + 2, 13, 12);
-      drawStone(x + 17, y + 3, 13, 11);
-      drawStone(x + 3, y + 16, 12, 13);
-      drawStone(x + 17, y + 16, 13, 13);
       break;
     }
 
     case "water_pond":
     case "irrigation": {
       const isPond = g === "water_pond";
-      ctx.fillStyle = isPond ? "#257582" : "#2D8593";
+      ctx.fillStyle = isPond ? "#257885" : "#2D8897";
       ctx.fillRect(x, y, S, S);
 
-      // Bank edging where water meets land!
+      // Textured river-bank rim where water meets land
       const nTop = getNeighbor(map, tx, ty - 1);
       const nBot = getNeighbor(map, tx, ty + 1);
       const nLeft = getNeighbor(map, tx - 1, ty);
       const nRight = getNeighbor(map, tx + 1, ty);
       if (!isWaterLike(nTop)) {
-        ctx.fillStyle = "#5B4A35";
-        ctx.fillRect(x, y, S, 4);
-        ctx.fillStyle = "#1D5E69";
-        ctx.fillRect(x, y + 4, S, 3);
+        ctx.fillStyle = "#4A3A28";
+        ctx.fillRect(x, y, S, 3);
+        ctx.fillStyle = "#195863";
+        ctx.fillRect(x, y + 3, S, 4);
       }
       if (!isWaterLike(nBot)) {
         ctx.fillStyle = "#5B4A35";
@@ -633,7 +500,7 @@ function drawGroundTile(
         ctx.fillRect(x + TILE_SIZE - 3, y, 4, S);
       }
 
-      // Animated shimmering ripples
+      // Animated water shimmer & ripples
       const shift = Math.floor((timeSec * (isPond ? 7 : 22) + tx * 9 + ty * 13) % 24);
       ctx.fillStyle = "rgba(186, 230, 253, 0.45)";
       ctx.fillRect(x + 4 + (shift % 18), y + 10, 8, 2);
@@ -645,7 +512,7 @@ function drawGroundTile(
         ctx.fillRect(x + 7, y + 13, 14, 10);
         ctx.fillStyle = "#3E9654";
         ctx.fillRect(x + 8, y + 12, 12, 9);
-        ctx.fillStyle = "#257582";
+        ctx.fillStyle = "#257885";
         ctx.fillRect(x + 17, y + 15, 4, 2);
         if (tx === 5 || tx === 7) {
           ctx.fillStyle = "#F472B6";
@@ -656,7 +523,6 @@ function drawGroundTile(
           ctx.fillRect(x + 13, y + 12, 2, 2);
         }
       }
-      // Swimming fish silhouette in pond
       if (isPond && tx === 6 && ty === 14) {
         const fx = x + 11 + Math.sin(timeSec * 1.5) * 7;
         ctx.fillStyle = "rgba(14, 42, 52, 0.55)";
@@ -670,9 +536,9 @@ function drawGroundTile(
       ctx.fillStyle = "#297D8A";
       ctx.fillRect(x, y, S, S);
       for (let i = 0; i < 6; i++) {
-        ctx.fillStyle = i % 2 === 0 ? "#B38A4E" : "#9E763E";
+        ctx.fillStyle = i % 2 === 0 ? "#B88E50" : "#A27A40";
         ctx.fillRect(x + 1, y + i * 5 + 1, TILE_SIZE - 2, 4);
-        ctx.fillStyle = "#C9A163";
+        ctx.fillStyle = "#D1AA6A";
         ctx.fillRect(x + 2, y + i * 5 + 1, TILE_SIZE - 4, 1);
       }
       ctx.fillStyle = "#6B4C23";
@@ -688,29 +554,24 @@ function drawGroundTile(
 
     case "wood_floor":
     case "woven_mat": {
-      // Rich continuous Javanese teak planks (rug drawn cleanly on top as one unified piece!)
-      ctx.fillStyle = "#8C5B34";
-      ctx.fillRect(x, y, S, S);
-      ctx.fillStyle = "#99663D";
-      ctx.fillRect(x, y + 1, S, 6);
-      ctx.fillRect(x, y + 17, S, 6);
-      ctx.fillStyle = "#694122";
-      ctx.fillRect(x, y + 15, S, 1);
-      ctx.fillRect(x, y + 31, S, 1);
-      ctx.fillRect(x + (ty % 2 === 0 ? 12 : 22), y, 1, 15);
-      ctx.fillRect(x + (ty % 2 === 0 ? 25 : 8), y + 16, 1, 15);
+      const img = getSprite("tile_wood_interior");
+      if (img) {
+        drawAtlasSlice(ctx, img, tx, ty, x, y);
+      } else {
+        ctx.fillStyle = "#8C5B34";
+        ctx.fillRect(x, y, S, S);
+      }
       break;
     }
 
     case "house_wall": {
       const isBackWall = ty <= 1;
-      ctx.fillStyle = isBackWall ? "#4A301D" : "#281910";
+      ctx.fillStyle = isBackWall ? "#4A301D" : "#261810";
       ctx.fillRect(x, y, S, S);
       if (isBackWall && ty === 1 && tx > 0 && tx < RUMAH_MAP.width - 1) {
-        // Woven Gedek bamboo wall panels with timber pillar framing
-        ctx.fillStyle = "#D2AE7B";
+        ctx.fillStyle = "#D6B27E";
         ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 6);
-        ctx.fillStyle = "#B8905A";
+        ctx.fillStyle = "#BC945E";
         for (let wy = 4; wy < TILE_SIZE - 6; wy += 4) {
           ctx.fillRect(x + 2, y + wy, TILE_SIZE - 4, 1);
         }
@@ -725,59 +586,31 @@ function drawGroundTile(
   }
 }
 
-function drawRumahBatikRug(ctx: CanvasRenderingContext2D): void {
-  const rx = 4 * TILE_SIZE + 4;
-  const ry = 4 * TILE_SIZE + 4;
-  const rw = 5 * TILE_SIZE - 8;
-  const rh = 3 * TILE_SIZE - 8;
-
-  // Soft floor drop shadow
-  ctx.fillStyle = "rgba(25, 14, 8, 0.25)";
-  ctx.fillRect(rx + 2, ry + 3, rw, rh);
-  // Outer woven pandan fringe
-  ctx.fillStyle = "#D8B478";
-  ctx.fillRect(rx - 3, ry + 4, 3, rh - 8);
-  ctx.fillRect(rx + rw, ry + 4, 3, rh - 8);
-  // Main terracotta batik carpet body
-  ctx.fillStyle = "#8C3323";
-  ctx.fillRect(rx, ry, rw, rh);
-  // Gold ornamental border
-  ctx.strokeStyle = "#E3B254";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(rx + 5, ry + 5, rw - 10, rh - 10);
-  // Inner emerald batik panel
-  ctx.fillStyle = "#24543E";
-  ctx.fillRect(rx + 12, ry + 12, rw - 24, rh - 24);
-  // Repeating Kawung diamond motif inside
-  ctx.fillStyle = "#E3B254";
-  for (let kx = rx + 26; kx < rx + rw - 22; kx += 24) {
-    for (let ky = ry + 26; ky < ry + rh - 18; ky += 24) {
-      ctx.fillRect(kx - 4, ky - 4, 8, 8);
-      ctx.fillStyle = "#8C3323";
-      ctx.fillRect(kx - 2, ky - 2, 4, 4);
-      ctx.fillStyle = "#E3B254";
-    }
-  }
-}
-
 function drawPlot(
   ctx: CanvasRenderingContext2D,
   tx: number,
   ty: number,
   plot: GameState["plots"][string],
-  pal: (typeof SEASON_PALETTES)[SeasonId],
   timeSec: number,
 ): void {
   const x = tx * TILE_SIZE;
   const y = ty * TILE_SIZE;
 
   if (plot.tilled) {
-    ctx.fillStyle = plot.watered ? pal.soilWet : pal.soilTilled;
-    ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
-    ctx.fillStyle = plot.watered ? "rgba(125, 211, 252, 0.24)" : "rgba(0, 0, 0, 0.2)";
-    ctx.fillRect(x + 4, y + 7, TILE_SIZE - 8, 2);
-    ctx.fillRect(x + 4, y + 15, TILE_SIZE - 8, 2);
-    ctx.fillRect(x + 4, y + 23, TILE_SIZE - 8, 2);
+    const soilImg = getSprite(plot.watered ? "tile_sawah_wet" : "tile_sawah");
+    if (soilImg) {
+      ctx.drawImage(soilImg, (tx % 4) * 32, (ty % 4) * 32, 32, 32, x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+    } else {
+      ctx.fillStyle = plot.watered ? "#362516" : "#5A3D23";
+      ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+    }
+    ctx.strokeStyle = plot.watered ? "rgba(28, 18, 10, 0.7)" : "rgba(42, 26, 14, 0.55)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 2.5, y + 2.5, TILE_SIZE - 5, TILE_SIZE - 5);
+    ctx.fillStyle = plot.watered ? "rgba(125, 211, 252, 0.25)" : "rgba(0, 0, 0, 0.18)";
+    ctx.fillRect(x + 4, y + 8, TILE_SIZE - 8, 2);
+    ctx.fillRect(x + 4, y + 16, TILE_SIZE - 8, 2);
+    ctx.fillRect(x + 4, y + 24, TILE_SIZE - 8, 2);
   }
 
   if (!plot.cropId) return;
@@ -806,7 +639,6 @@ function drawPlot(
       ctx.fillRect(sx - 2, y + 10, 6, 4);
     }
   } else {
-    // Stage 3: Lush Ready-to-Harvest!
     ctx.fillStyle = "#1E4D24";
     ctx.fillRect(x + 5 + sway, y + 9, 22, 18);
     ctx.fillStyle = crop.colorAccent;
@@ -840,7 +672,6 @@ function drawPlot(
 function drawProp(
   ctx: CanvasRenderingContext2D,
   prop: WorldProp,
-  pal: (typeof SEASON_PALETTES)[SeasonId],
   timeSec: number,
   state: GameState,
 ): void {
@@ -848,508 +679,171 @@ function drawProp(
   const y = prop.ty * TILE_SIZE;
   const w = prop.w * TILE_SIZE;
   const h = prop.h * TILE_SIZE;
-  const isEvening = state.timeMinutes >= 1050;
+
+  const drawGroundedSprite = (key: SpriteKey, dw: number, dh: number, offsetY = 0, swayX = 0) => {
+    const img = getSprite(key);
+    if (!img) return false;
+    const dx = x + (w - dw) / 2 + swayX;
+    const dy = y + h - dh + offsetY;
+    ctx.drawImage(img, Math.round(dx), Math.round(dy), dw, dh);
+    return true;
+  };
 
   switch (prop.kind) {
-    case "house_door": {
-      // Rich Handcrafted Rumah Limasan / Joglo Nusantara!
-      ctx.fillStyle = "rgba(18, 12, 8, 0.34)";
-      ctx.fillRect(x + 6, y + h - 8, w - 4, 12);
-
-      // Stone foundation plinth (Umpak batu kali)
-      ctx.fillStyle = "#6B6359";
-      ctx.fillRect(x + 8, y + h - 14, w - 16, 10);
-      ctx.fillStyle = "#8C8377";
-      ctx.fillRect(x + 10, y + h - 13, w - 20, 4);
-
-      // Teak lower wainscot + woven gedek upper panels
-      ctx.fillStyle = "#663D22";
-      ctx.fillRect(x + 10, y + 54, w - 20, h - 66);
-      ctx.fillStyle = "#DFC191";
-      ctx.fillRect(x + 16, y + 56, w - 32, 34);
-      ctx.fillStyle = "#C7A470";
-      for (let gy = 60; gy < 88; gy += 4) {
-        ctx.fillRect(x + 16, y + gy, w - 32, 1);
-      }
-
-      // Carved Soko Teak Pillars
-      ctx.fillStyle = "#3E2312";
-      ctx.fillRect(x + 10, y + 52, 8, h - 62);
-      ctx.fillRect(x + w - 18, y + 52, 8, h - 62);
-      ctx.fillRect(x + 54, y + 52, 6, h - 62);
-      ctx.fillRect(x + w - 60, y + 52, 6, h - 62);
-
-      // Carved Javanese Gebyok Front Door
-      ctx.fillStyle = "#2E190C";
-      ctx.fillRect(x + w / 2 - 15, y + h - 46, 30, 38);
-      ctx.fillStyle = "#734426";
-      ctx.fillRect(x + w / 2 - 12, y + h - 43, 24, 34);
-      ctx.fillStyle = "#542F18";
-      ctx.fillRect(x + w / 2 - 1, y + h - 43, 2, 34);
-      ctx.fillStyle = "#E8B44C";
-      ctx.fillRect(x + w / 2 + 5, y + h - 25, 3, 3);
-      ctx.fillRect(x + w / 2 - 8, y + h - 25, 3, 3);
-
-      // Lattice Windows (warm amber glow at dusk/night)
-      const winColor = isEvening ? "#FBBF24" : "#4E7487";
-      for (const wx of [x + 24, x + w - 46]) {
-        ctx.fillStyle = "#3B2111";
-        ctx.fillRect(wx, y + 66, 22, 20);
-        ctx.fillStyle = winColor;
-        ctx.fillRect(wx + 3, y + 69, 16, 14);
-        ctx.fillStyle = "#8ED0EC";
-        if (!isEvening) ctx.fillRect(wx + 5, y + 71, 4, 4);
-        ctx.fillStyle = "#3B2111";
-        ctx.fillRect(wx + 10, y + 69, 2, 14);
-        ctx.fillRect(wx + 3, y + 75, 16, 2);
-      }
-
-      // Stepped Limasan / Joglo Genteng Tanah Liat Roof
-      ctx.fillStyle = "#3E2312";
-      ctx.fillRect(x, y + 56, w, 4); // deep eave shadow
-      ctx.fillStyle = "#963E23";
-      ctx.fillRect(x + 1, y + 34, w - 2, 24);
-      for (let ry = 36; ry < 56; ry += 5) {
-        ctx.fillStyle = "#B85636";
-        ctx.fillRect(x + 3, y + ry, w - 6, 3);
-        ctx.fillStyle = "#7D3019";
-        for (let rx = 6; rx < w - 8; rx += 8) {
-          ctx.fillRect(x + rx, y + ry, 1, 4);
-        }
-      }
-      // Upper pitched Joglo crown
-      ctx.fillStyle = "#87351C";
-      ctx.fillRect(x + 18, y + 14, w - 36, 22);
-      ctx.fillStyle = "#AD4F30";
-      ctx.fillRect(x + 24, y + 16, w - 48, 16);
-      // Terracotta ridge & golden Mustaka crest
-      ctx.fillStyle = "#E8B44C";
-      ctx.fillRect(x + 32, y + 10, w - 64, 5);
-      ctx.fillRect(x + w / 2 - 4, y + 4, 8, 8);
-      break;
-    }
-
-    case "warung": {
-      ctx.fillStyle = "rgba(18, 12, 8, 0.3)";
-      ctx.fillRect(x + 6, y + h - 8, w - 6, 11);
-      ctx.fillStyle = "#7A4E2B";
-      ctx.fillRect(x + 8, y + 48, w - 16, h - 52);
-      ctx.fillStyle = "#3A2314";
-      ctx.fillRect(x + 14, y + 60, w - 28, 34);
-      // Seed sacks & snack jars
-      ctx.fillStyle = "#EAB308";
-      ctx.fillRect(x + 20, y + 73, 13, 14);
-      ctx.fillStyle = "#4ADE80";
-      ctx.fillRect(x + 37, y + 73, 13, 14);
-      ctx.fillStyle = "#EF4444";
-      ctx.fillRect(x + 54, y + 73, 13, 14);
-      ctx.fillStyle = "#FDE68A";
-      ctx.fillRect(x + 73, y + 70, 17, 17);
-      // Teak display counter
-      ctx.fillStyle = "#A67340";
-      ctx.fillRect(x + 10, y + 87, w - 20, 13);
-      ctx.fillStyle = "#C7965D";
-      ctx.fillRect(x + 10, y + 87, w - 20, 3);
-      // Terracotta roof
-      ctx.fillStyle = "#963E23";
-      ctx.fillRect(x + 2, y + 20, w - 4, 30);
-      ctx.fillStyle = "#B85636";
-      ctx.fillRect(x + 6, y + 24, w - 12, 7);
-      ctx.fillRect(x + 6, y + 36, w - 12, 7);
-      // Striped Merah-Krem kain awning
-      for (let i = 0; i < 8; i++) {
-        ctx.fillStyle = i % 2 === 0 ? "#B93829" : "#F4E7CF";
-        ctx.fillRect(x + 8 + i * 14, y + 48, 14, 13);
-      }
-      ctx.fillStyle = "#231811";
-      ctx.fillRect(x + 34, y + 9, 60, 14);
-      ctx.fillStyle = "#F4E7CF";
-      ctx.font = "bold 8px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("WARUNG", x + 64, y + 19);
-      break;
-    }
-
-    case "forge": {
-      ctx.fillStyle = "rgba(18, 12, 8, 0.32)";
-      ctx.fillRect(x + 6, y + h - 8, w - 6, 11);
-      ctx.fillStyle = "#524840";
-      ctx.fillRect(x + 10, y + 46, w - 20, h - 50);
-      ctx.fillStyle = "#302823";
-      ctx.fillRect(x + 16, y + 54, w - 32, 46);
-      const flicker = Math.sin(timeSec * 12) * 2;
-      ctx.fillStyle = "#EA580C";
-      ctx.fillRect(x + 22, y + 66, 26, 22);
-      ctx.fillStyle = "#FACC15";
-      ctx.fillRect(x + 26, y + 70 + flicker * 0.4, 18, 14);
-      ctx.fillStyle = "#334155";
-      ctx.fillRect(x + 70, y + 80, 22, 12);
-      ctx.fillStyle = "#94A3B8";
-      ctx.fillRect(x + 67, y + 76, 28, 5);
-      ctx.fillStyle = "#3A2C23";
-      ctx.fillRect(x + 4, y + 18, w - 8, 32);
-      ctx.fillStyle = "#544034";
-      ctx.fillRect(x + 8, y + 22, w - 16, 8);
-      ctx.fillStyle = "#231811";
-      ctx.fillRect(x + 32, y + 9, 64, 14);
-      ctx.fillStyle = "#FDBA74";
-      ctx.font = "bold 8px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("BENGKEL", x + 64, y + 19);
-      break;
-    }
-
-    case "leuit": {
+    case "house_door":
       ctx.fillStyle = "rgba(18, 12, 8, 0.28)";
-      ctx.fillRect(x + 6, y + h - 8, w - 10, 10);
-      ctx.fillStyle = "#4A2E1B";
-      ctx.fillRect(x + 12, y + h - 18, 6, 16);
-      ctx.fillRect(x + w - 18, y + h - 18, 6, 16);
-      ctx.fillStyle = "#C79E63";
-      ctx.fillRect(x + 10, y + 26, w - 20, 24);
-      ctx.fillStyle = "#8C6239";
-      ctx.fillRect(x + 24, y + 32, 16, 14);
-      ctx.fillStyle = "#2E2520";
       ctx.beginPath();
-      ctx.moveTo(x + w / 2, y + 2);
-      ctx.lineTo(x + w - 2, y + 32);
-      ctx.lineTo(x + 2, y + 32);
-      ctx.closePath();
+      ctx.ellipse(x + w / 2, y + h - 4, w * 0.48, 12, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#4A3C34";
-      ctx.fillRect(x + 16, y + 20, w - 32, 3);
-      break;
-    }
+      drawGroundedSprite("rumah_limasan", 174, 146, 2);
+      return;
 
-    case "shipping_basket": {
-      ctx.fillStyle = "rgba(0,0,0,0.25)";
-      ctx.fillRect(x + 3, y + 22, 26, 8);
-      ctx.fillStyle = "#5E3A19";
-      ctx.fillRect(x + 3, y + 9, 26, 20);
-      ctx.fillStyle = "#A86E36";
-      ctx.fillRect(x + 5, y + 11, 22, 16);
-      ctx.fillStyle = "#D49B54";
-      ctx.fillRect(x + 6, y + 13, 20, 3);
-      ctx.fillRect(x + 6, y + 20, 20, 3);
-      ctx.fillStyle = "#EAB308";
-      ctx.fillRect(x + 7, y + 5, 18, 7);
-      ctx.fillStyle = "#FEF08A";
-      ctx.fillRect(x + 10, y + 6, 12, 3);
-      break;
-    }
-
-    case "well": {
-      ctx.fillStyle = "rgba(0,0,0,0.26)";
-      ctx.fillRect(x + 8, y + h - 10, w - 14, 10);
-      ctx.fillStyle = "#524C44";
-      ctx.fillRect(x + 9, y + 29, w - 18, 28);
-      ctx.fillStyle = "#7D766B";
-      ctx.fillRect(x + 11, y + 31, w - 22, 24);
-      ctx.fillStyle = "#9C9488";
-      ctx.fillRect(x + 13, y + 33, 14, 7);
-      ctx.fillRect(x + 33, y + 33, 14, 7);
-      ctx.fillRect(x + 22, y + 43, 16, 7);
-      ctx.fillStyle = "#2A7B88";
-      ctx.fillRect(x + 15, y + 25, w - 30, 8);
-      ctx.fillStyle = "#8C6239";
-      ctx.fillRect(x + 12, y + 10, 5, 24);
-      ctx.fillRect(x + w - 17, y + 10, 5, 24);
-      ctx.fillStyle = "#963E23";
-      ctx.fillRect(x + 5, y + 4, w - 10, 12);
-      ctx.fillStyle = "#B85636";
-      ctx.fillRect(x + 7, y + 6, w - 14, 4);
-      ctx.fillStyle = "#E2C38F";
-      ctx.fillRect(x + w / 2 - 1, y + 15, 2, 13);
-      break;
-    }
-
-    case "notice_board": {
-      ctx.fillStyle = "rgba(0,0,0,0.24)";
-      ctx.fillRect(x + 10, y + h - 8, w - 20, 8);
-      ctx.fillStyle = "#4A2E19";
-      ctx.fillRect(x + 14, y + 32, 6, 26);
-      ctx.fillRect(x + w - 20, y + 32, 6, 26);
-      ctx.fillStyle = "#3E2312";
-      ctx.fillRect(x + 7, y + 13, w - 14, 28);
-      ctx.fillStyle = "#8C5A34";
-      ctx.fillRect(x + 9, y + 15, w - 18, 24);
-      ctx.fillStyle = "#F4E7CF";
-      ctx.fillRect(x + 13, y + 18, 12, 15);
-      ctx.fillRect(x + 29, y + 19, 11, 14);
-      ctx.fillRect(x + 43, y + 18, 10, 13);
-      ctx.fillStyle = "#DC2626";
-      ctx.fillRect(x + 18, y + 17, 2, 2);
-      ctx.fillRect(x + 34, y + 18, 2, 2);
-      ctx.fillStyle = "#963E23";
-      ctx.fillRect(x + 4, y + 7, w - 8, 8);
-      break;
-    }
-
-    case "pos_ronda": {
-      ctx.fillStyle = "rgba(0,0,0,0.3)";
-      ctx.fillRect(x + 6, y + h - 8, w - 8, 10);
-      ctx.fillStyle = "#6F4E25";
-      ctx.fillRect(x + 10, y + 80, 8, 12);
-      ctx.fillRect(x + w - 18, y + 80, 8, 12);
-      ctx.fillStyle = "#8C6332";
-      ctx.fillRect(x + 7, y + 59, w - 14, 24);
-      ctx.fillStyle = "#B38A4E";
-      ctx.fillRect(x + 9, y + 61, w - 18, 18);
-      // Bamboo posts
-      ctx.fillStyle = "#6B4A23";
-      ctx.fillRect(x + 10, y + 32, 6, 32);
-      ctx.fillRect(x + w - 16, y + 32, 6, 32);
-      // Hanging Kentongan Bambu
-      ctx.fillStyle = "#4A2E19";
-      ctx.fillRect(x + 21, y + 37, 12, 22);
-      ctx.fillStyle = "#D4A359";
-      ctx.fillRect(x + 22, y + 38, 10, 20);
-      ctx.fillStyle = "#231811";
-      ctx.fillRect(x + 26, y + 41, 2, 14);
-      // Roof
-      ctx.fillStyle = "#963E23";
-      ctx.fillRect(x + 2, y + 14, w - 4, 22);
-      ctx.fillStyle = "#B85636";
-      ctx.fillRect(x + 8, y + 16, w - 16, 6);
-      ctx.fillRect(x + 8, y + 26, w - 16, 6);
-      ctx.fillStyle = "#231811";
-      ctx.fillRect(x + 20, y + 6, 56, 12);
-      ctx.fillStyle = "#FDE68A";
-      ctx.font = "bold 7px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("POS RONDA", x + 48, y + 15);
-      break;
-    }
-
-    case "saung": {
-      ctx.fillStyle = "rgba(0,0,0,0.28)";
-      ctx.fillRect(x + 6, y + h - 8, w - 8, 10);
-      ctx.fillStyle = "#8C6332";
-      ctx.fillRect(x + 10, y + 58, w - 20, 26);
-      ctx.fillStyle = "#D1A360";
-      ctx.fillRect(x + 14, y + 62, w - 28, 16);
-      ctx.fillStyle = "#7B5728";
-      ctx.fillRect(x + 12, y + 32, 6, 30);
-      ctx.fillRect(x + w - 18, y + 32, 6, 30);
-      ctx.fillStyle = "#352922";
+    case "warung":
+      ctx.fillStyle = "rgba(18, 12, 8, 0.28)";
       ctx.beginPath();
-      ctx.moveTo(x + w / 2, y + 4);
-      ctx.lineTo(x + w - 2, y + 38);
-      ctx.lineTo(x + 2, y + 38);
-      ctx.closePath();
+      ctx.ellipse(x + w / 2, y + h - 4, w * 0.48, 12, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#524136";
-      ctx.fillRect(x + 18, y + 26, w - 36, 4);
-      break;
-    }
+      drawGroundedSprite("warung", 142, 134, 4);
+      return;
 
-    case "lantern": {
-      ctx.fillStyle = "rgba(0,0,0,0.25)";
+    case "forge":
+      ctx.fillStyle = "rgba(18, 12, 8, 0.28)";
       ctx.beginPath();
-      ctx.ellipse(x + 16, y + 27, 6, 3, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + w / 2, y + h - 4, w * 0.48, 12, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#5E421F";
-      ctx.fillRect(x + 14, y + 8, 4, 20);
-      ctx.fillStyle = "#2C1D13";
-      ctx.fillRect(x + 9, y + 2, 14, 4);
-      const isLit = prop.lit !== false;
-      ctx.fillStyle = isLit ? "#FACC15" : "#64748B";
-      ctx.fillRect(x + 11, y + 6, 10, 8);
-      if (isLit) {
-        ctx.fillStyle = "#FEF9C3";
-        ctx.fillRect(x + 13, y + 8, 6, 4);
-      }
-      break;
-    }
+      drawGroundedSprite("forge", 142, 134, 4);
+      return;
+
+    case "pos_ronda":
+      ctx.fillStyle = "rgba(18, 12, 8, 0.26)";
+      ctx.beginPath();
+      ctx.ellipse(x + w / 2, y + h - 5, w * 0.46, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      drawGroundedSprite("pos_ronda", 104, 100, 3);
+      return;
+
+    case "saung":
+      ctx.fillStyle = "rgba(18, 12, 8, 0.26)";
+      ctx.beginPath();
+      ctx.ellipse(x + w / 2, y + h - 5, w * 0.46, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      drawGroundedSprite("saung", 104, 100, 3);
+      return;
+
+    case "leuit":
+      ctx.fillStyle = "rgba(18, 12, 8, 0.26)";
+      ctx.beginPath();
+      ctx.ellipse(x + w / 2, y + h - 4, w * 0.42, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      drawGroundedSprite("leuit", 76, 88, 2);
+      return;
+
+    case "well":
+      ctx.fillStyle = "rgba(18, 12, 8, 0.26)";
+      ctx.beginPath();
+      ctx.ellipse(x + w / 2, y + h - 4, w * 0.42, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      drawGroundedSprite("well", 68, 76, 2);
+      return;
+
+    case "notice_board":
+      ctx.fillStyle = "rgba(18, 12, 8, 0.22)";
+      ctx.beginPath();
+      ctx.ellipse(x + w / 2, y + h - 4, 24, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      drawGroundedSprite("notice_board", 64, 64, 2);
+      return;
+
+    case "shipping_basket":
+      ctx.fillStyle = "rgba(18, 12, 8, 0.24)";
+      ctx.beginPath();
+      ctx.ellipse(x + 16, y + 28, 14, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      drawGroundedSprite("shipping_basket", 36, 36, 1);
+      return;
+
+    case "lantern":
+      ctx.fillStyle = "rgba(18, 12, 8, 0.22)";
+      ctx.beginPath();
+      ctx.ellipse(x + 16, y + 29, 7, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      drawGroundedSprite(prop.lit !== false ? "lantern_lit" : "lantern_off", 26, 38, 1);
+      return;
 
     case "tree_kelapa": {
-      const sway = Math.sin(timeSec * 2 + prop.tx) * 2;
-      ctx.fillStyle = "rgba(0,0,0,0.24)";
+      const sway = Math.sin(timeSec * 1.9 + prop.tx) * 1.5;
+      ctx.fillStyle = "rgba(18, 12, 8, 0.24)";
       ctx.beginPath();
-      ctx.ellipse(x + 16, y + 27, 13, 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + 16, y + 28, 16, 6, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#6B4B30";
-      ctx.fillRect(x + 13, y - 16, 6, 42);
-      ctx.fillStyle = "#8C6746";
-      ctx.fillRect(x + 14, y - 16, 2, 42);
-      ctx.fillStyle = "#4A321F";
-      for (let ty2 = -12; ty2 < 24; ty2 += 6) {
-        ctx.fillRect(x + 13, y + ty2, 6, 2);
-      }
-      ctx.fillStyle = pal.leafDark;
-      ctx.fillRect(x - 8 + sway, y - 22, 24, 7);
-      ctx.fillRect(x + 16 + sway, y - 22, 24, 7);
-      ctx.fillRect(x + 1 + sway, y - 31, 30, 9);
-      ctx.fillStyle = pal.leafLight;
-      ctx.fillRect(x - 4 + sway, y - 24, 18, 4);
-      ctx.fillRect(x + 18 + sway, y - 24, 18, 4);
-      ctx.fillRect(x + 7 + sway, y - 33, 18, 5);
-      if (prop.hasFruit) {
-        ctx.fillStyle = "#3F6212";
-        ctx.fillRect(x + 10 + sway * 0.4, y - 15, 6, 6);
-        ctx.fillRect(x + 17 + sway * 0.4, y - 14, 6, 6);
-        ctx.fillStyle = "#84CC16";
-        ctx.fillRect(x + 11 + sway * 0.4, y - 14, 3, 3);
-        ctx.fillRect(x + 18 + sway * 0.4, y - 13, 3, 3);
-      }
-      break;
+      drawGroundedSprite(prop.hasFruit ? "tree_kelapa_fruit" : "tree_kelapa", 64, 80, 2, sway);
+      return;
     }
 
     case "tree_pisang": {
-      const sway = Math.sin(timeSec * 2.4 + prop.tx) * 1.6;
-      ctx.fillStyle = "rgba(0,0,0,0.22)";
+      const sway = Math.sin(timeSec * 2.2 + prop.tx) * 1.2;
+      ctx.fillStyle = "rgba(18, 12, 8, 0.22)";
       ctx.beginPath();
-      ctx.ellipse(x + 16, y + 26, 12, 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + 16, y + 28, 14, 5, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#3F6E35";
-      ctx.fillRect(x + 13, y + 2, 6, 24);
-      ctx.fillStyle = "#2E7A38";
-      ctx.fillRect(x - 3 + sway, y - 8, 19, 10);
-      ctx.fillRect(x + 16 + sway, y - 8, 19, 10);
-      ctx.fillStyle = "#59B34D";
-      ctx.fillRect(x + 4 + sway, y - 17, 24, 11);
-      ctx.fillStyle = "#84D96C";
-      ctx.fillRect(x + 8 + sway, y - 15, 16, 4);
-      if (prop.hasFruit) {
-        ctx.fillStyle = "#CA8A04";
-        ctx.fillRect(x + 18, y + 1, 8, 11);
-        ctx.fillStyle = "#FEF08A";
-        ctx.fillRect(x + 19, y + 2, 5, 7);
-      }
-      break;
+      drawGroundedSprite(prop.hasFruit ? "tree_pisang_fruit" : "tree_pisang", 52, 60, 2, sway);
+      return;
     }
 
     case "tree_mangga": {
-      const sway = Math.sin(timeSec * 1.8 + prop.tx) * 1.2;
-      ctx.fillStyle = "rgba(0,0,0,0.26)";
+      const sway = Math.sin(timeSec * 1.6 + prop.tx) * 1.0;
+      ctx.fillStyle = "rgba(18, 12, 8, 0.26)";
       ctx.beginPath();
-      ctx.ellipse(x + 16, y + 27, 15, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + 16, y + 28, 17, 6, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#5C3A20";
-      ctx.fillRect(x + 12, y + 4, 8, 22);
-      ctx.fillStyle = pal.leafDark;
-      ctx.beginPath();
-      ctx.arc(x + 16 + sway, y - 6, 20, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = pal.leafMid;
-      ctx.beginPath();
-      ctx.arc(x + 14 + sway, y - 10, 16, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = pal.leafLight;
-      ctx.beginPath();
-      ctx.arc(x + 12 + sway, y - 14, 10, 0, Math.PI * 2);
-      ctx.fill();
-      if (prop.hasFruit) {
-        ctx.fillStyle = "#EA580C";
-        ctx.fillRect(x + 7 + sway, y - 4, 5, 6);
-        ctx.fillRect(x + 20 + sway, y - 8, 5, 6);
-        ctx.fillRect(x + 14 + sway, y + 1, 5, 5);
-        ctx.fillStyle = "#FDE047";
-        ctx.fillRect(x + 8 + sway, y - 3, 2, 3);
-        ctx.fillRect(x + 21 + sway, y - 7, 2, 3);
-      }
-      break;
+      drawGroundedSprite(prop.hasFruit ? "tree_mangga_fruit" : "tree_mangga", 62, 74, 2, sway);
+      return;
     }
 
     case "tree_bambu": {
-      const sway = Math.sin(timeSec * 2.8 + prop.ty) * 1.5;
-      ctx.fillStyle = "rgba(0,0,0,0.22)";
-      ctx.fillRect(x + 4, y + 24, 24, 6);
-      for (const offset of [6, 14, 22]) {
-        ctx.fillStyle = "#4D7C32";
-        ctx.fillRect(x + offset, y - 18, 4, 44);
-        ctx.fillStyle = "#94C25B";
-        ctx.fillRect(x + offset + 1, y - 18, 1, 44);
-        ctx.fillStyle = "#2E4F1E";
-        for (let jy = -12; jy < 22; jy += 8) {
-          ctx.fillRect(x + offset, y + jy, 4, 1);
-        }
-      }
-      ctx.fillStyle = pal.leafLight;
-      ctx.fillRect(x + 2 + sway, y - 22, 28, 9);
-      ctx.fillStyle = pal.leafTip;
-      ctx.fillRect(x + 6 + sway, y - 28, 20, 7);
-      break;
-    }
-
-    case "tree_beringin": {
-      ctx.fillStyle = "rgba(0,0,0,0.32)";
+      const sway = Math.sin(timeSec * 2.6 + prop.ty) * 1.2;
+      ctx.fillStyle = "rgba(18, 12, 8, 0.22)";
       ctx.beginPath();
-      ctx.ellipse(x + w / 2, y + h - 6, 30, 10, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + 16, y + 28, 14, 5, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#5C3D24";
-      ctx.fillRect(x + 20, y + 14, 24, 42);
-      ctx.fillStyle = "#4A311D";
-      ctx.fillRect(x + 12, y + 18, 4, 34);
-      ctx.fillRect(x + 48, y + 18, 4, 34);
-      ctx.fillStyle = pal.leafDark;
+      drawGroundedSprite("tree_bambu", 50, 72, 2, sway);
+      return;
+    }
+
+    case "tree_beringin":
+      ctx.fillStyle = "rgba(18, 12, 8, 0.3)";
       ctx.beginPath();
-      ctx.arc(x + 32, y + 8, 30, 0, Math.PI * 2);
+      ctx.ellipse(x + w / 2, y + h - 5, 32, 11, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = pal.leafMid;
+      drawGroundedSprite("tree_beringin", 98, 98, 2);
+      return;
+
+    case "rock":
+      ctx.fillStyle = "rgba(18, 12, 8, 0.2)";
       ctx.beginPath();
-      ctx.arc(x + 28, y + 2, 24, 0, Math.PI * 2);
+      ctx.ellipse(x + 16, y + 27, 13, 4.5, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = pal.leafLight;
+      drawGroundedSprite("rock", 32, 32, 0);
+      return;
+
+    case "stump":
+      ctx.fillStyle = "rgba(18, 12, 8, 0.22)";
       ctx.beginPath();
-      ctx.arc(x + 24, y - 4, 15, 0, Math.PI * 2);
+      ctx.ellipse(x + 16, y + 27, 13, 4.5, 0, 0, Math.PI * 2);
       ctx.fill();
-      break;
-    }
+      drawGroundedSprite("stump", 34, 32, 0);
+      return;
 
-    case "rock": {
-      ctx.fillStyle = "rgba(0,0,0,0.22)";
-      ctx.fillRect(x + 5, y + 22, 22, 6);
-      ctx.fillStyle = "#4B4843";
-      ctx.fillRect(x + 5, y + 9, 22, 16);
-      ctx.fillStyle = "#7D7870";
-      ctx.fillRect(x + 7, y + 10, 18, 13);
-      ctx.fillStyle = "#A39D94";
-      ctx.fillRect(x + 9, y + 11, 12, 5);
-      ctx.fillStyle = "#4A7D41";
-      ctx.fillRect(x + 9, y + 10, 6, 3);
-      break;
-    }
+    case "weed":
+      drawGroundedSprite("weed", 30, 30, 0);
+      return;
 
-    case "stump": {
-      ctx.fillStyle = "rgba(0,0,0,0.24)";
-      ctx.fillRect(x + 5, y + 22, 22, 6);
-      ctx.fillStyle = "#4A2E1A";
-      ctx.fillRect(x + 6, y + 11, 20, 15);
-      ctx.fillStyle = "#784B2A";
-      ctx.fillRect(x + 8, y + 12, 16, 12);
-      ctx.fillStyle = "#D4AA74";
-      ctx.fillRect(x + 9, y + 10, 14, 6);
-      ctx.fillStyle = "#A17647";
-      ctx.fillRect(x + 12, y + 12, 8, 2);
-      break;
-    }
-
-    case "weed": {
-      ctx.fillStyle = "#2E692A";
-      ctx.fillRect(x + 8, y + 14, 3, 12);
-      ctx.fillRect(x + 14, y + 9, 3, 17);
-      ctx.fillRect(x + 20, y + 13, 3, 13);
-      ctx.fillStyle = "#65B049";
-      ctx.fillRect(x + 11, y + 12, 3, 13);
-      ctx.fillRect(x + 17, y + 11, 3, 14);
-      break;
-    }
-
-    case "wild_flower": {
-      ctx.fillStyle = "#2E6E2E";
-      ctx.fillRect(x + 11, y + 16, 10, 8);
-      ctx.fillStyle = "#FFFFFF";
-      ctx.fillRect(x + 9, y + 11, 6, 6);
-      ctx.fillRect(x + 17, y + 13, 6, 6);
-      ctx.fillStyle = "#FDE047";
-      ctx.fillRect(x + 11, y + 13, 2, 2);
-      ctx.fillRect(x + 19, y + 15, 2, 2);
-      break;
-    }
+    case "wild_flower":
+      drawGroundedSprite("wild_flower", 28, 28, 0);
+      return;
 
     case "egg_ayam":
-    case "egg_bebek": {
+    case "egg_bebek":
       ctx.fillStyle = "rgba(0,0,0,0.22)";
       ctx.fillRect(x + 11, y + 21, 10, 4);
       ctx.fillStyle = prop.kind === "egg_ayam" ? "#F7E5C8" : "#BAE6FD";
@@ -1358,77 +852,32 @@ function drawProp(
       ctx.fill();
       ctx.fillStyle = "#FFFFFF";
       ctx.fillRect(x + 14, y + 15, 2, 3);
-      break;
-    }
+      return;
 
     // === RUMAH LIMASAN INTERIOR PROPS ===
-    case "bed": {
-      ctx.fillStyle = "rgba(0,0,0,0.28)";
-      ctx.fillRect(x + 6, y + h - 4, w - 8, 6);
-      ctx.fillStyle = "#3E2312";
-      ctx.fillRect(x + 4, y + 4, w - 8, h - 6);
-      ctx.fillStyle = "#F4E7CF";
-      ctx.fillRect(x + 10, y + 12, w - 20, 22);
-      ctx.fillStyle = "#9A3412";
-      ctx.fillRect(x + 8, y + 34, w - 16, h - 44);
-      ctx.fillStyle = "#E8B44C";
-      ctx.fillRect(x + 12, y + 42, w - 24, 6);
-      ctx.fillRect(x + 12, y + 58, w - 24, 6);
-      ctx.fillStyle = "#2E1A0E";
-      ctx.fillRect(x + 4, y + 2, 5, 16);
-      ctx.fillRect(x + w - 9, y + 2, 5, 16);
-      break;
-    }
+    case "bed":
+      ctx.fillStyle = "rgba(18, 12, 8, 0.28)";
+      ctx.fillRect(x + 5, y + h - 5, w - 8, 7);
+      drawGroundedSprite("interior_bed", 64, 94, 0);
+      return;
 
-    case "storage_chest": {
-      ctx.fillStyle = "#2E190C";
-      ctx.fillRect(x + 3, y + 10, w - 6, h - 14);
-      ctx.fillStyle = "#7D4C29";
-      ctx.fillRect(x + 6, y + 13, w - 12, h - 20);
-      ctx.fillStyle = "#E8B44C";
-      ctx.fillRect(x + 4, y + 26, w - 8, 4);
-      ctx.fillRect(x + w / 2 - 3, y + 24, 6, 8);
-      break;
-    }
+    case "storage_chest":
+      ctx.fillStyle = "rgba(18, 12, 8, 0.24)";
+      ctx.fillRect(x + 3, y + h - 5, w - 4, 6);
+      drawGroundedSprite("interior_chest", 34, 58, 0);
+      return;
 
-    case "tungku": {
-      ctx.fillStyle = "#59514A";
-      ctx.fillRect(x + 4, y + 10, w - 8, h - 14);
-      ctx.fillStyle = "#3E3833";
-      ctx.fillRect(x + 8, y + 14, w - 16, h - 22);
-      const fl = Math.sin(timeSec * 14) * 1.5;
-      ctx.fillStyle = "#EA580C";
-      ctx.fillRect(x + 16, y + 34, 20, 14);
-      ctx.fillStyle = "#FDE047";
-      ctx.fillRect(x + 20, y + 36 + fl * 0.4, 12, 9);
-      ctx.fillStyle = "#B45309";
-      ctx.fillRect(x + 14, y + 16, 24, 14);
-      ctx.fillStyle = "#F59E0B";
-      ctx.fillRect(x + 16, y + 14, 20, 4);
-      ctx.fillStyle = "#8C5A32";
-      ctx.fillRect(x + 48, y + 14, 38, 34);
-      ctx.fillStyle = "#4ADE80";
-      ctx.fillRect(x + 56, y + 22, 12, 8);
-      ctx.fillStyle = "#EF4444";
-      ctx.fillRect(x + 72, y + 24, 6, 6);
-      break;
-    }
+    case "tungku":
+      ctx.fillStyle = "rgba(18, 12, 8, 0.24)";
+      ctx.fillRect(x + 4, y + h - 5, w - 6, 6);
+      drawGroundedSprite("interior_tungku", 96, 64, 0);
+      return;
 
-    case "tea_table": {
-      ctx.fillStyle = "rgba(0,0,0,0.24)";
-      ctx.fillRect(x + 6, y + 14, w - 10, h - 14);
-      ctx.fillStyle = "#5C341A";
-      ctx.fillRect(x + 6, y + 10, w - 12, h - 20);
-      ctx.fillStyle = "#8C5630";
-      ctx.fillRect(x + 9, y + 13, w - 18, h - 26);
-      ctx.fillStyle = "#B45309";
-      ctx.fillRect(x + 16, y + 22, 12, 10);
-      ctx.fillStyle = "#F4E7CF";
-      ctx.fillRect(x + 36, y + 22, 14, 10);
-      ctx.fillStyle = "#F59E0B";
-      ctx.fillRect(x + 39, y + 24, 8, 5);
-      break;
-    }
+    case "tea_table":
+      ctx.fillStyle = "rgba(18, 12, 8, 0.24)";
+      ctx.fillRect(x + 5, y + h - 6, w - 8, 7);
+      drawGroundedSprite("interior_tea_table", 64, 60, 0);
+      return;
 
     case "window": {
       const isNight = state.timeMinutes >= 1140;
@@ -1448,74 +897,36 @@ function drawProp(
       }
       ctx.fillStyle = "#3E2312";
       ctx.fillRect(x + w / 2 - 1, y + 6, 2, TILE_SIZE - 14);
-      break;
+      return;
     }
 
-    case "house_exit": {
+    case "house_exit":
       ctx.fillStyle = "#C99A58";
       ctx.fillRect(x + 4, y + 6, TILE_SIZE - 8, 16);
       ctx.fillStyle = "#8C5A32";
       ctx.fillRect(x + 7, y + 9, TILE_SIZE - 14, 10);
-      break;
-    }
+      return;
   }
 }
 
 function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, timeSec: number): void {
   const { x, y, dir, moving, animTime, actionTimer, actionTool } = state.player;
   const bob = moving ? Math.abs(Math.sin(animTime)) * 2.5 : Math.sin(timeSec * 2.5) * 0.5;
-  const stride = moving ? Math.sin(animTime) * 3 : 0;
+  const tilt = moving ? Math.sin(animTime) * 0.05 : 0;
 
-  ctx.fillStyle = "rgba(18, 12, 8, 0.36)";
+  ctx.fillStyle = "rgba(18, 12, 8, 0.34)";
   ctx.beginPath();
-  ctx.ellipse(x, y + 6, 9, 4, 0, 0, Math.PI * 2);
+  ctx.ellipse(x, y + 6, 10, 4, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Crisp pixel dark silhouette border for readability!
-  ctx.fillStyle = "#1E140E";
-  ctx.fillRect(x - 6, y - 2 + stride * 0.5, 5, 9);
-  ctx.fillRect(x + 1, y - 2 - stride * 0.5, 5, 9);
-  ctx.fillStyle = "#38322E";
-  ctx.fillRect(x - 5, y - 2 + stride * 0.5, 3, 7);
-  ctx.fillRect(x + 2, y - 2 - stride * 0.5, 3, 7);
-
-  // Tunic (Baju Lurik Pandan + Sabuk Emas)
-  ctx.fillStyle = "#1B3B2B";
-  ctx.fillRect(x - 8, y - 14 - bob, 16, 13);
-  ctx.fillStyle = "#29694B";
-  ctx.fillRect(x - 7, y - 13 - bob, 14, 11);
-  ctx.fillStyle = "#E8B44C";
-  ctx.fillRect(x - 7, y - 5 - bob, 14, 2);
-
-  // Head
-  ctx.fillStyle = "#5C3A21";
-  ctx.fillRect(x - 6, y - 23 - bob, 12, 10);
-  ctx.fillStyle = "#E0AD84";
-  ctx.fillRect(x - 5, y - 22 - bob, 10, 8);
-  if (dir !== "up") {
-    ctx.fillStyle = "#231811";
-    const eyeOff = dir === "left" ? -2 : dir === "right" ? 2 : 0;
-    ctx.fillRect(x - 3 + eyeOff, y - 18 - bob, 2, 2);
-    ctx.fillRect(x + 1 + eyeOff, y - 18 - bob, 2, 2);
+  const img = getSprite(`player_${dir}` as SpriteKey);
+  if (img) {
+    ctx.save();
+    ctx.translate(x, y + 4 - bob);
+    ctx.rotate(tilt);
+    ctx.drawImage(img, -15, -36, 30, 39);
+    ctx.restore();
   }
-
-  // Handwoven Indonesian Caping Bambu
-  ctx.fillStyle = "#7D5220";
-  ctx.beginPath();
-  ctx.moveTo(x, y - 32 - bob);
-  ctx.lineTo(x + 12, y - 20 - bob);
-  ctx.lineTo(x - 12, y - 20 - bob);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#CFA054";
-  ctx.beginPath();
-  ctx.moveTo(x, y - 31 - bob);
-  ctx.lineTo(x + 10, y - 21 - bob);
-  ctx.lineTo(x - 10, y - 21 - bob);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#F0CE86";
-  ctx.fillRect(x - 6, y - 24 - bob, 12, 2);
 
   if (actionTimer > 0 && actionTool) {
     const swing = Math.sin((1 - actionTimer / 0.25) * Math.PI);
@@ -1530,139 +941,67 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, timeSec: nu
 
 function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcEntity, timeSec: number, state: GameState): void {
   const bob = Math.sin(timeSec * 2.2 + npc.homeX) * 0.7;
-  ctx.fillStyle = "rgba(18, 12, 8, 0.32)";
+  ctx.fillStyle = "rgba(18, 12, 8, 0.3)";
   ctx.beginPath();
-  ctx.ellipse(npc.x, npc.y + 6, 8, 3.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(npc.x, npc.y + 6, 9, 3.8, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = "#2E241E";
-  ctx.fillRect(npc.x - 4, npc.y - 1, 3, 7);
-  ctx.fillRect(npc.x + 1, npc.y - 1, 3, 7);
-
-  ctx.fillStyle = "#231811";
-  ctx.fillRect(npc.x - 7, npc.y - 13 - bob, 14, 13);
-  ctx.fillStyle = npc.shirtColor;
-  ctx.fillRect(npc.x - 6, npc.y - 12 - bob, 12, 11);
-  ctx.fillStyle = npc.accentColor;
-  ctx.fillRect(npc.x - 6, npc.y - 4 - bob, 12, 2);
-
-  ctx.fillStyle = "#5C3A21";
-  ctx.fillRect(npc.x - 6, npc.y - 22 - bob, 12, 10);
-  ctx.fillStyle = "#DCA67E";
-  ctx.fillRect(npc.x - 5, npc.y - 21 - bob, 10, 8);
-  ctx.fillStyle = "#231811";
-  ctx.fillRect(npc.x - 3, npc.y - 17 - bob, 2, 2);
-  ctx.fillRect(npc.x + 1, npc.y - 17 - bob, 2, 2);
-
-  if (npc.hatKind === "peci") {
-    ctx.fillStyle = "#1E1B18";
-    ctx.fillRect(npc.x - 6, npc.y - 26 - bob, 12, 5);
-  } else if (npc.hatKind === "kerudung") {
-    ctx.fillStyle = "#F4E7CF";
-    ctx.fillRect(npc.x - 6, npc.y - 24 - bob, 12, 4);
-    ctx.fillRect(npc.x - 6, npc.y - 21 - bob, 2, 10);
-    ctx.fillRect(npc.x + 4, npc.y - 21 - bob, 2, 10);
-  } else if (npc.hatKind === "iket") {
-    ctx.fillStyle = "#7C2D12";
-    ctx.fillRect(npc.x - 6, npc.y - 25 - bob, 12, 4);
-    ctx.fillStyle = "#F59E0B";
-    ctx.fillRect(npc.x - 5, npc.y - 23 - bob, 10, 1);
-  } else {
-    ctx.fillStyle = "#C6954C";
-    ctx.beginPath();
-    ctx.moveTo(npc.x, npc.y - 30 - bob);
-    ctx.lineTo(npc.x + 9, npc.y - 20 - bob);
-    ctx.lineTo(npc.x - 9, npc.y - 20 - bob);
-    ctx.closePath();
-    ctx.fill();
+  const img = getSprite(`npc_${npc.id}` as SpriteKey);
+  if (img) {
+    ctx.drawImage(img, Math.round(npc.x - 14), Math.round(npc.y - 31 - bob), 28, 37);
   }
 
   if (Math.hypot(npc.x - state.player.x, npc.y - state.player.y) < 92) {
     ctx.font = "bold 7px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillStyle = "rgba(35, 24, 17, 0.86)";
-    ctx.fillRect(npc.x - 30, npc.y - 40, 60, 11);
+    ctx.fillStyle = "rgba(35, 24, 17, 0.88)";
+    ctx.fillRect(npc.x - 30, npc.y - 42, 60, 11);
     ctx.fillStyle = "#F4E7CF";
-    ctx.fillText(npc.name.split(" ").slice(0, 2).join(" "), npc.x, npc.y - 32);
+    ctx.fillText(npc.name.split(" ").slice(0, 2).join(" "), npc.x, npc.y - 34);
   }
 }
 
 function drawAnimal(ctx: CanvasRenderingContext2D, animal: AnimalEntity, timeSec: number): void {
   const hop = Math.abs(Math.sin(animal.animFrame + timeSec * 2)) * 1.6;
-  ctx.fillStyle = "rgba(0,0,0,0.24)";
+  ctx.fillStyle = "rgba(18, 12, 8, 0.24)";
   ctx.beginPath();
-  ctx.ellipse(animal.x, animal.y + 4, 6, 2.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(animal.x, animal.y + 5, 7, 3, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  if (animal.kind === "ayam") {
-    ctx.fillStyle = "#5C4533";
-    ctx.fillRect(animal.x - 6, animal.y - 6 - hop, 12, 10);
-    ctx.fillStyle = "#F7EBD7";
-    ctx.fillRect(animal.x - 5, animal.y - 5 - hop, 10, 8);
-    ctx.fillStyle = "#D4A373";
-    ctx.fillRect(animal.x - 4, animal.y - 2 - hop, 6, 3);
-    ctx.fillStyle = "#DC2626";
-    ctx.fillRect(animal.x + (animal.dir === "left" ? -5 : 2), animal.y - 8 - hop, 3, 3);
-    ctx.fillStyle = "#F59E0B";
-    ctx.fillRect(animal.x + (animal.dir === "left" ? -7 : 5), animal.y - 4 - hop, 2, 2);
-  } else {
-    ctx.fillStyle = "#4A321F";
-    ctx.fillRect(animal.x - 7, animal.y - 6 - hop, 14, 10);
-    ctx.fillStyle = "#91653A";
-    ctx.fillRect(animal.x - 6, animal.y - 5 - hop, 12, 8);
-    ctx.fillStyle = "#2E6F50";
-    ctx.fillRect(animal.x + (animal.dir === "left" ? -6 : 2), animal.y - 9 - hop, 5, 5);
-    ctx.fillStyle = "#F97316";
-    ctx.fillRect(animal.x + (animal.dir === "left" ? -9 : 6), animal.y - 6 - hop, 3, 2);
+  const img = getSprite(animal.kind === "ayam" ? "animal_ayam" : "animal_bebek");
+  if (img) {
+    ctx.save();
+    ctx.translate(Math.round(animal.x), Math.round(animal.y - hop));
+    if (animal.dir === "left") ctx.scale(-1, 1);
+    ctx.drawImage(img, -12, -16, 24, 22);
+    ctx.restore();
   }
 }
 
 function drawPest(ctx: CanvasRenderingContext2D, pest: PestEntity, timeSec: number): void {
   const bounce = Math.abs(Math.sin(timeSec * 4.5 + pest.x)) * 2.2;
-  ctx.fillStyle = "rgba(0,0,0,0.24)";
+  ctx.fillStyle = "rgba(18, 12, 8, 0.24)";
   ctx.beginPath();
-  ctx.ellipse(pest.x, pest.y + 4, 7, 3, 0, 0, Math.PI * 2);
+  ctx.ellipse(pest.x, pest.y + 4, 8, 3, 0, 0, Math.PI * 2);
   ctx.fill();
 
   if (pest.hitFlash > 0) {
     ctx.fillStyle = "#FFFFFF";
     ctx.beginPath();
-    ctx.arc(pest.x, pest.y - 4 - bounce, 7, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (pest.kind === "keong_mas") {
-    ctx.fillStyle = "#78350F";
-    ctx.beginPath();
     ctx.arc(pest.x, pest.y - 4 - bounce, 8, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "#D97706";
-    ctx.beginPath();
-    ctx.arc(pest.x, pest.y - 4 - bounce, 6.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#FDE047";
-    ctx.fillRect(pest.x - 3, pest.y - 6 - bounce, 5, 4);
-    ctx.fillStyle = "#231811";
-    ctx.fillRect(pest.x + 3, pest.y - 5 - bounce, 2, 2);
   } else {
-    ctx.fillStyle = "#14532D";
-    ctx.beginPath();
-    ctx.arc(pest.x, pest.y - 4 - bounce, 7.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#3F9B42";
-    ctx.beginPath();
-    ctx.arc(pest.x, pest.y - 4 - bounce, 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#BBF7D0";
-    ctx.fillRect(pest.x - 4, pest.y - 7 - bounce, 8, 3);
-    ctx.fillStyle = "#14532D";
-    ctx.fillRect(pest.x - 2, pest.y - 4 - bounce, 2, 2);
-    ctx.fillRect(pest.x + 2, pest.y - 4 - bounce, 2, 2);
+    const img = getSprite(pest.kind === "keong_mas" ? "pest_keong" : "pest_wereng");
+    if (img) {
+      ctx.drawImage(img, Math.round(pest.x - 11), Math.round(pest.y - 14 - bounce), 22, 20);
+    }
   }
 
   if (pest.hp < pest.maxHp) {
     ctx.fillStyle = "#1C1917";
-    ctx.fillRect(pest.x - 8, pest.y - 16, 16, 3);
+    ctx.fillRect(pest.x - 8, pest.y - 18, 16, 3);
     ctx.fillStyle = "#EF4444";
-    ctx.fillRect(pest.x - 8, pest.y - 16, (pest.hp / pest.maxHp) * 16, 3);
+    ctx.fillRect(pest.x - 8, pest.y - 18, (pest.hp / pest.maxHp) * 16, 3);
   }
 }
 
@@ -1723,13 +1062,13 @@ function drawLightingOverlay(
     for (const prop of state.props) {
       if (prop.scene !== state.scene) continue;
       if (prop.kind === "lantern" && prop.lit !== false && darkness > 0.08) {
-        addLight(prop.tx * TILE_SIZE + 16, prop.ty * TILE_SIZE + 10, 74, 0.42);
+        addLight(prop.tx * TILE_SIZE + 16, prop.ty * TILE_SIZE + 10, 76, 0.44);
       } else if (prop.kind === "forge" && darkness > 0.08) {
-        addLight((prop.tx + 1) * TILE_SIZE + 16, (prop.ty + 2.4) * TILE_SIZE, 64, 0.35);
+        addLight((prop.tx + 1) * TILE_SIZE + 16, (prop.ty + 2.4) * TILE_SIZE, 66, 0.36);
       } else if (prop.kind === "house_door" && darkness > 0.08) {
-        addLight((prop.tx + 2.5) * TILE_SIZE, (prop.ty + 2.5) * TILE_SIZE, 86, 0.28);
+        addLight((prop.tx + 2.5) * TILE_SIZE, (prop.ty + 2.5) * TILE_SIZE, 88, 0.28);
       } else if (prop.kind === "tungku") {
-        addLight((prop.tx + 0.8) * TILE_SIZE, (prop.ty + 1.2) * TILE_SIZE, 78, 0.25);
+        addLight((prop.tx + 0.8) * TILE_SIZE, (prop.ty + 1.2) * TILE_SIZE, 78, 0.28);
       }
     }
     ctx.restore();

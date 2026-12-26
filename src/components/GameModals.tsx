@@ -58,7 +58,7 @@ interface GameModalsProps {
   onSwapBagSlot: (a: number, b: number) => void;
   onSelectHotbar: (idx: number) => void;
   onEatSlot: (idx: number) => void;
-  onRideBus: (dest: "kampung" | "pesisir" | "lembah") => void;
+  onRideBus: (dest: "halte" | "pesisir" | "lembah") => void;
   onBuyMount: () => void;
   onToggleMount: () => void;
   onSelectCaveFloor: (floor: number | "exit") => void;
@@ -475,19 +475,20 @@ export function GameModals({
                   <path d="M 65 100 Q 72 68 100 62 L 100 100 Z" fill="#176985" opacity="0.92" />
                   <path d="M 68 100 Q 75 72 100 66" stroke="#E9CE93" strokeWidth="3" fill="none" />
 
-                  {/* Dirt walking paths: Ladang <-> Kampung <-> Hutan <-> Gua */}
-                  <line x1="27" y1="60" x2="60" y2="58" stroke="#D9B37C" strokeWidth="2.8" strokeLinecap="round" />
-                  <line x1="27" y1="60" x2="45" y2="30" stroke="#D9B37C" strokeWidth="2.2" strokeLinecap="round" />
-                  <line x1="60" y1="58" x2="45" y2="30" stroke="#D9B37C" strokeWidth="2.2" strokeLinecap="round" />
+                  {/* Dirt walking paths: Ladang <-> Halte Bus <-> Kampung <-> Hutan <-> Gua */}
+                  <line x1="20" y1="60" x2="43" y2="58" stroke="#D9B37C" strokeWidth="2.8" strokeLinecap="round" />
+                  <line x1="43" y1="58" x2="65" y2="58" stroke="#D9B37C" strokeWidth="2.8" strokeLinecap="round" />
+                  <line x1="20" y1="60" x2="45" y2="30" stroke="#D9B37C" strokeWidth="2.2" strokeLinecap="round" />
+                  <line x1="65" y1="58" x2="45" y2="30" stroke="#D9B37C" strokeWidth="2.2" strokeLinecap="round" />
                   <line x1="45" y1="30" x2="46" y2="14" stroke="#94A3B8" strokeWidth="2.2" strokeLinecap="round" />
 
-                  {/* Bus Desa dashed golden routes from Kampung -> Pesisir & Lembah Kabut */}
-                  <line x1="60" y1="58" x2="84" y2="74" stroke="#FDE047" strokeWidth="1.6" strokeDasharray="3 2.5" />
-                  <line x1="60" y1="58" x2="82" y2="26" stroke="#FDE047" strokeWidth="1.6" strokeDasharray="3 2.5" />
+                  {/* Bus Desa dashed golden routes from dedicated Halte Bus -> Pesisir & Lembah Kabut */}
+                  <line x1="43" y1="58" x2="85" y2="74" stroke="#FDE047" strokeWidth="1.6" strokeDasharray="3 2.5" />
+                  <line x1="43" y1="58" x2="82" y2="26" stroke="#FDE047" strokeWidth="1.6" strokeDasharray="3 2.5" />
                 </svg>
 
                 {/* Region Nodes */}
-                {(["ladang", "kampung", "hutan", "gua", "pesisir", "lembah"] as SceneId[]).map((rid) => {
+                {(["ladang", "halte", "kampung", "hutan", "gua", "pesisir", "lembah"] as SceneId[]).map((rid) => {
                   const reg = REGIONS[rid];
                   const isHere = state.scene === rid || (rid === "ladang" && state.scene === "rumah");
                   const isSelected = mapFocus === rid;
@@ -567,7 +568,7 @@ export function GameModals({
                 <strong>{formatRupiah(BUS_TICKET_PRICE)}</strong>.
               </div>
               <div className="grid grid-cols-1 gap-2.5">
-                {(["kampung", "pesisir", "lembah"] as const).map((dest) => {
+                {(["halte", "pesisir", "lembah"] as const).map((dest) => {
                   const reg = REGIONS[dest];
                   const isCurrent = state.scene === dest;
                   return (
@@ -1658,7 +1659,7 @@ export function GameModals({
                   <li><strong>Lahan & Sawahmu:</strong> Rawat sawah berundak, ternak, dan masukkan hasil panen ke <strong>Kotak Penjualan</strong> di sebelah rumah agar terjual otomatis setiap pagi. Hanya Slime Sawah yang sesekali muncul di sekitar ladang.</li>
                   <li><strong>Kampung Warga (Jalan ke Timur):</strong> Berjalan ke kanan dari ladang untuk mengunjungi Warung Bu Sari, Bengkel Pandai Besi Kang Asep, Balai Desa, Kandang Kuda Sumbawa, dan Halte Bus Desa.</li>
                   <li><strong>Hutan Bambu & Gua Tambang (Jalan ke Utara):</strong> Masuk ke Gua Tambang bertingkat! Bawa Pedang untuk melawan monster gua dan Belencong untuk menambang beragam bijih logam. Semakin dalam kamu menjelajah, makin langka bijih yang dapat ditemukan!</li>
-                  <li><strong>Bus Desa Nusantara:</strong> Naik bus dari Halte Kampung menuju <strong>Pesisir Selatan</strong> (memancing ikan laut & Pedagang Pesisir) atau <strong>Lembah Kabut</strong> (kebun teh & Pemandian Air Panas pemulih tenaga penuh).</li>
+                  <li><strong>Bus Desa Nusantara:</strong> Berjalan ke timur dari ladang menuju wilayah khusus <strong>Halte Bus Nusantara</strong> (terpisah dari jalan tanah kampung). Klik Mesin Tiket atau Bus untuk menuju <strong>Pesisir Selatan</strong> atau <strong>Lembah Kabut</strong>.</li>
                   <li><strong>Peningkatan Alat, Pedang & Kapasitas Stamina:</strong> Bawa bijih logam ke Bengkel Kang Asep untuk menempa alat hingga tingkat Pamor Meteor dan pedang berdaya serang tinggi. Konsumsi Jamu Keraton atau Buah Dewata untuk menaikkan batas Tenaga Maksimal secara permanen!</li>
                 </ul>
               </div>

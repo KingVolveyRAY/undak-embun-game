@@ -5,6 +5,7 @@ export type WeatherId = "cerah" | "berawan" | "gerimis" | "hujan";
 export type SceneId =
   | "ladang"
   | "rumah"
+  | "halte"
   | "kampung"
   | "hutan"
   | "gua"
@@ -46,7 +47,8 @@ export type GroundType =
   | "wood_pier"
   | "hot_spring"
   | "tea_grass"
-  | "bus_asphalt";
+  | "bus_asphalt"
+  | "bus_sidewalk";
 
 export type CropId =
   | "padi"
@@ -132,6 +134,11 @@ export type PropKind =
   | "leuit"
   | "stable"
   | "bus_stop"
+  | "bus_vehicle"
+  | "bus_ticket_machine"
+  | "bus_sign"
+  | "bus_bench"
+  | "wood_fence"
   | "coastal_merchant"
   | "cave_entrance"
   | "cave_ladder_up"

@@ -37,6 +37,7 @@ import {
   WorldProp,
 } from "./types";
 import {
+  HALTE_W,
   HUTAN_H,
   LADANG_MAP,
   LADANG_W,
@@ -311,7 +312,7 @@ export function serializeState(state: GameState): SerializedSave {
   };
 }
 
-const VALID_SCENES = new Set<SceneId>(["ladang", "rumah", "kampung", "hutan", "gua", "pesisir", "lembah"]);
+const VALID_SCENES = new Set<SceneId>(["ladang", "rumah", "halte", "kampung", "hutan", "gua", "pesisir", "lembah"]);
 
 export function hydrateState(saved: Partial<SerializedSave>): GameState {
   const base = createInitialGameState(saved.farmerName || "Petani Desa", saved.villageName || "Desa Embun");
@@ -360,10 +361,32 @@ export function hydrateState(saved: Partial<SerializedSave>): GameState {
       ? saved.animals.map((a) => ({ ...a, scene: a.scene || "ladang" }))
       : base.animals;
 
-  const props =
+  let props =
     !isLegacyV1 && Array.isArray(saved.props) && saved.props.length > 0
-      ? saved.props
+      ? saved.props.filter((p) => p.kind !== "bus_stop")
       : base.props;
+
+  // Seamless v2.2/bus-zone migration: ensure dedicated Halte Bus zone props & separated bus components exist
+  if (props !== base.props) {
+    const existingIds = new Set(props.map((p) => p.id));
+    const hasHalteProps = props.some((p) => p.scene === "halte");
+    const migratedAdditions = base.props.filter((bp) => {
+      if (existingIds.has(bp.id)) return false;
+      if (!hasHalteProps && bp.scene === "halte") return true;
+      if (
+        bp.kind === "bus_vehicle" ||
+        bp.kind === "bus_ticket_machine" ||
+        bp.kind === "bus_sign" ||
+        bp.kind === "bus_bench"
+      ) {
+        return true;
+      }
+      return false;
+    });
+    if (migratedAdditions.length > 0) {
+      props = [...props, ...migratedAdditions];
+    }
+  }
 
   const hydrated: GameState = {
     ...base,
@@ -660,7 +683,7 @@ export function applySceneTransitionNow(state: GameState): void {
   state.toast = { text: regionText, timer: 2.2 };
 }
 
-export function rideBusTo(state: GameState, dest: "kampung" | "pesisir" | "lembah", events: EngineEvent[]): boolean {
+export function rideBusTo(state: GameState, dest: "halte" | "pesisir" | "lembah", events: EngineEvent[]): boolean {
   if (state.scene === dest) {
     state.toast = { text: `Kamu sudah berada di ${REGIONS[dest].name}.`, timer: 2.0 };
     return false;
@@ -672,18 +695,18 @@ export function rideBusTo(state: GameState, dest: "kampung" | "pesisir" | "lemba
   }
   state.rupiah -= BUS_TICKET_PRICE;
   if (dest === "pesisir") {
-    startSceneTransition(state, "pesisir", 7.5 * TILE_SIZE, 5.2 * TILE_SIZE, "down", events, {
+    startSceneTransition(state, "pesisir", 8.5 * TILE_SIZE, 5.6 * TILE_SIZE, "down", events, {
       bannerText: "Tiba di Pesisir Selatan",
       isBusRide: true,
     });
   } else if (dest === "lembah") {
-    startSceneTransition(state, "lembah", 6.5 * TILE_SIZE, 18.8 * TILE_SIZE, "up", events, {
+    startSceneTransition(state, "lembah", 8.5 * TILE_SIZE, 17.5 * TILE_SIZE, "up", events, {
       bannerText: "Tiba di Lembah Kabut",
       isBusRide: true,
     });
   } else {
-    startSceneTransition(state, "kampung", 25.5 * TILE_SIZE, 18.8 * TILE_SIZE, "up", events, {
-      bannerText: "Kembali ke Kampung Warga",
+    startSceneTransition(state, "halte", 13.5 * TILE_SIZE, 7.6 * TILE_SIZE, "down", events, {
+      bannerText: "Tiba di Halte Bus Nusantara",
       isBusRide: true,
     });
   }
@@ -824,7 +847,7 @@ export function getInteractionPrompt(state: GameState): TargetPrompt | null {
   const ptx = Math.floor(state.player.x / TILE_SIZE);
   const pty = Math.floor(state.player.y / TILE_SIZE);
   const prop = findPropAtTile(state, tx, ty) || findPropAtTile(state, ptx, pty);
-  if (prop) {
+  if (prop && prop.kind !== "wood_fence") {
     if (
       prop.kind === "tree_kelapa" ||
       prop.kind === "tree_pisang" ||
@@ -1674,7 +1697,27 @@ function handlePropInteraction(state: GameState, prop: WorldProp, events: Engine
       return;
 
     case "bus_stop":
+    case "bus_vehicle":
+    case "bus_ticket_machine":
       events.push({ type: "modal", modal: "bus" });
+      return;
+
+    case "bus_sign":
+      state.toast = {
+        text: prop.signText || "Halte Bus Desa Nusantara — Beli tiket Rp50 di Mesin Tiket atau naik langsung ke Bus.",
+        timer: 3.6,
+      };
+      return;
+
+    case "bus_bench":
+      if (state.player.stamina < state.player.maxStamina) {
+        state.player.stamina = Math.min(state.player.maxStamina, state.player.stamina + 3);
+        events.push({ type: "float", x: cx, y: cy - 10, text: "+3 Tenaga", color: "#4ADE80" });
+      }
+      state.toast = { text: "Duduk sejenak di Bangku Tunggu Halte sambil menikmati sejuknya angin desa.", timer: 2.5 };
+      return;
+
+    case "wood_fence":
       return;
 
     case "shipping_box":
@@ -2488,11 +2531,11 @@ function checkBorderTransitions(state: GameState, events: EngineEvent[]): void {
     return;
   }
 
-  // Ladang -> RIGHT EDGE walks smoothly to Kampung Warga!
+  // Ladang -> RIGHT EDGE walks smoothly to Dedicated Halte Bus Nusantara!
   if (state.scene === "ladang") {
     if (px >= (LADANG_W - 0.85) * TILE_SIZE && ty >= 8 && ty <= 12) {
-      startSceneTransition(state, "kampung", 1.8 * TILE_SIZE, 10.4 * TILE_SIZE, "right", events, {
-        bannerText: "Kampung Warga Embun",
+      startSceneTransition(state, "halte", 1.8 * TILE_SIZE, 16.4 * TILE_SIZE, "right", events, {
+        bannerText: "Halte Bus Nusantara",
       });
       return;
     }
@@ -2505,11 +2548,27 @@ function checkBorderTransitions(state: GameState, events: EngineEvent[]): void {
     }
   }
 
-  // Kampung Warga -> LEFT EDGE returns smoothly to Ladang; TOP EDGE walks to Hutan!
-  if (state.scene === "kampung") {
-    if (px <= 0.85 * TILE_SIZE && ty >= 8 && ty <= 12) {
+  // Dedicated Halte Bus Nusantara -> LEFT EDGE returns to Ladang; RIGHT EDGE continues to Kampung Warga!
+  if (state.scene === "halte") {
+    if (px <= 0.85 * TILE_SIZE && ty >= 14 && ty <= 18) {
       startSceneTransition(state, "ladang", (LADANG_W - 1.9) * TILE_SIZE, 10.4 * TILE_SIZE, "left", events, {
         bannerText: "Lahan & Sawah Pemain",
+      });
+      return;
+    }
+    if (px >= (HALTE_W - 0.85) * TILE_SIZE && ty >= 14 && ty <= 18) {
+      startSceneTransition(state, "kampung", 1.8 * TILE_SIZE, 10.4 * TILE_SIZE, "right", events, {
+        bannerText: "Kampung Warga Embun",
+      });
+      return;
+    }
+  }
+
+  // Kampung Warga -> LEFT EDGE returns smoothly to Halte Bus; TOP EDGE walks to Hutan!
+  if (state.scene === "kampung") {
+    if (px <= 0.85 * TILE_SIZE && ty >= 8 && ty <= 12) {
+      startSceneTransition(state, "halte", (HALTE_W - 1.9) * TILE_SIZE, 16.4 * TILE_SIZE, "left", events, {
+        bannerText: "Halte Bus Nusantara",
       });
       return;
     }

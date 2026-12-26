@@ -57,9 +57,9 @@ Dirancang adaptif untuk **PC, Laptop, Tablet, Android, dan iOS**, game ini dapat
       <sub>Berjalan ke kanan dari ladang untuk mengunjungi Warung Bu Sari, Bengkel Pandai Besi Kang Asep, Balai Desa, dan warga.</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/screenshots/03b-stable-bus.png" alt="Kandang Kuda Sumbawa & Halte Bus Desa Nusantara" width="100%" /><br/>
-      <strong>Kandang Kuda Sumbawa &amp; Halte Bus Nusantara (Sprite Painterly)</strong><br/>
-      <sub>Tekstur pixel-art painterly 16-bit serasi untuk Kandang Kuda, Kuda tunggangan, Halte, dan Bus Desa Nusantara.</sub>
+      <img src="docs/screenshots/03b-stable-bus.png" alt="Wilayah Khusus Halte Bus Nusantara dengan Bus, Plang Halte, Mesin Tiket & Trotoar Terpisah" width="100%" /><br/>
+      <strong>Wilayah Khusus Halte Bus Nusantara (Terpisah dari Jalan Tanah)</strong><br/>
+      <sub>Peta tersendiri bergaya Stardew Valley dengan jalan raya aspal penuh, trotoar beton, Bus 3/4 top-down, Mesin Tiket, Plang Halte Bus, Bangku Tunggu, & pagar kayu desa.</sub>
     </td>
   </tr>
   <tr>
@@ -108,15 +108,16 @@ Dirancang adaptif untuk **PC, Laptop, Tablet, Android, dan iOS**, game ini dapat
 
 ---
 
-## 🗺️ Peta Dunia Luas & 7 Wilayah Terhubung
+## 🗺️ Peta Dunia Luas & 8 Wilayah Terhubung
 
-Dunia **Undak Embun** dipisahkan secara alami menjadi 7 wilayah luas dengan **transisi fade-out / fade-in** mulus saat melintasi batas peta maupun menaiki **Bus Desa Nusantara**:
+Dunia **Undak Embun** dipisahkan secara alami menjadi 8 wilayah luas dengan **transisi fade-out / fade-in** mulus saat melintasi batas peta maupun menaiki **Bus Desa Nusantara**:
 
 | Wilayah | Akses | Highlight & Aktivitas Utama |
 | :--- | :--- | :--- |
 | **🏠 Rumah Limasan** | Pintu depan di Lahan Pemain | Tidur di Dipan Kelambu (simpan & ganti hari), memasak di Tungku Pawon, Peti Kayu Jati (24 slot), Meja Teh Melati, dan jendela pemantau cuaca. |
 | **🌾 Lahan & Sawah Pemain** | Wilayah awal (`Ladang <Nama>`) | Sawah berundak + Irigasi Subak, **Kotak Penjualan Panen** (terjual otomatis tiap pagi +10%), Sumur Timba, Empang Ikan, Saung Sawah, Ayam & Bebek, serta **Slime Sawah**. |
-| **🏘️ Kampung Warga Embun** | Jalan ke **Timur (kanan)** dari ladang | **Warung Bu Sari**, **Bengkel Pandai Besi Kang Asep**, **Balai Desa (Papan Misi)**, **Pos Ronda & Kentongan**, **Leuit**, **Kandang Kuda Sumbawa**, **Halte Bus Desa**, dan 4 NPC warga. |
+| **🚌 Halte Bus Nusantara** | Jalan ke **Timur (kanan)** dari ladang | Wilayah khusus di antara Sawahku ↔ Kampung: jalan raya aspal penuh, trotoar beton, **Bus Desa 3/4 top-down**, **Mesin Tiket**, **Plang Halte Bus**, **Bangku Tunggu**, & jalan setapak berpagar kayu. |
+| **🏘️ Kampung Warga Embun** | Jalan ke **Timur (kanan)** dari Halte Bus | **Warung Bu Sari**, **Bengkel Pandai Besi Kang Asep**, **Balai Desa (Papan Misi)**, **Pos Ronda & Kentongan**, **Leuit**, **Kandang Kuda Sumbawa**, dan 4 NPC warga. |
 | **🎋 Hutan Bambu & Bukit Gua** | Jalan ke **Utara (atas)** dari ladang/kampung | Rumpun bambu lebat, sumber kayu jati, jamur liar, aliran sungai, dan **Mulut Gua Tambang Nusantara**. |
 | **⛏️ Gua Tambang Nusantara** | Masuk lewat Mulut Gua di Hutan | Gua multi-lantai prosedural dengan **Lift Tambang** (per kelipatan 5 lantai), peti harta karun, bijih logam yang makin variatif di kedalaman, dan **monster khusus gua**. |
 | **🏖️ Pesisir Selatan** | Naik **Bus Desa** dari Halte (`Rp50`) | Pantai pasir keemasan, dermaga kayu untuk memancing ikan laut (Kakap Merah, Cumi, Kepiting Bakau, Tuna), kerang mutiara, dan **Pedagang Pesisir**. |

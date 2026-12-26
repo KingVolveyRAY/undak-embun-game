@@ -395,10 +395,13 @@ function drawExitHints(ctx: CanvasRenderingContext2D, state: GameState, timeSec:
   };
 
   if (state.scene === "ladang") {
-    drawPill(34.2 * TILE_SIZE, 10.5 * TILE_SIZE, "Kampung ->");
+    drawPill(34.2 * TILE_SIZE, 10.5 * TILE_SIZE, "Halte Bus ->");
     drawPill(19.5 * TILE_SIZE, 1.3 * TILE_SIZE, "^ Hutan & Gua");
+  } else if (state.scene === "halte") {
+    drawPill(2.0 * TILE_SIZE, 16.5 * TILE_SIZE, "<- Sawahku");
+    drawPill(32.0 * TILE_SIZE, 16.5 * TILE_SIZE, "Kampung ->");
   } else if (state.scene === "kampung") {
-    drawPill(1.9 * TILE_SIZE, 10.5 * TILE_SIZE, "<- Sawahku");
+    drawPill(2.1 * TILE_SIZE, 10.5 * TILE_SIZE, "<- Halte Bus");
     drawPill(18.5 * TILE_SIZE, 1.3 * TILE_SIZE, "^ Hutan & Gua");
   } else if (state.scene === "hutan") {
     drawPill(9.5 * TILE_SIZE, 20.9 * TILE_SIZE, "v Sawahku");
@@ -519,25 +522,62 @@ function drawGroundTile(
     }
 
     case "bus_asphalt": {
-      ctx.fillStyle = "#3F434A";
+      // Warm Stardew-style asphalt road (harmonizes naturally with tropical grass & concrete curb)
+      ctx.fillStyle = "#524D45";
       ctx.fillRect(x, y, S, S);
-      ctx.fillStyle = hash % 2 === 0 ? "#4A4F57" : "#373B42";
+      ctx.fillStyle = hash % 2 === 0 ? "#5B564D" : "#49443D";
       ctx.fillRect(x + 4, y + 6, 4, 2);
-      ctx.fillRect(x + 18, y + 20, 5, 2);
+      ctx.fillRect(x + 19, y + 21, 5, 2);
       const nTop = getNeighbor(map, tx, ty - 1);
       const nBot = getNeighbor(map, tx, ty + 1);
       if (nTop !== "bus_asphalt") {
-        ctx.fillStyle = "#CBD5E1";
+        // Upper concrete road curb
+        ctx.fillStyle = "#3A3630";
         ctx.fillRect(x, y, S, 2);
+        ctx.fillStyle = "#C6BAA4";
+        ctx.fillRect(x, y + 2, S, 2);
       }
       if (nBot !== "bus_asphalt") {
-        ctx.fillStyle = "#CBD5E1";
+        // Lower concrete road curb
+        ctx.fillStyle = "#C6BAA4";
+        ctx.fillRect(x, y + TILE_SIZE - 4, S, 2);
+        ctx.fillStyle = "#3A3630";
         ctx.fillRect(x, y + TILE_SIZE - 2, S, 2);
       }
+      // Subtle white dashed center lane
       if (nTop === "bus_asphalt" && nBot === "bus_asphalt" && tx % 2 === 0) {
-        ctx.fillStyle = "#FACC15";
-        ctx.fillRect(x + 6, y + 14, 18, 3);
+        ctx.fillStyle = "rgba(236, 232, 222, 0.72)";
+        ctx.fillRect(x + 6, y + 15, 16, 2);
       }
+      // Vertical white bus stop marking line right ahead of boarding bay (x=10 on Halte, x=5 on Pesisir/Lembah)
+      if ((tx === 10 && ty >= 4 && ty <= 6) || (tx === 5 && ((ty >= 2 && ty <= 4) || (ty >= 18 && ty <= 20)))) {
+        ctx.fillStyle = "rgba(232, 226, 214, 0.78)";
+        ctx.fillRect(x + 10, y + (nTop !== "bus_asphalt" ? 4 : 0), 2, TILE_SIZE - (nTop !== "bus_asphalt" ? 4 : 0) - (nBot !== "bus_asphalt" ? 4 : 0));
+        ctx.fillRect(x + 18, y + (nTop !== "bus_asphalt" ? 4 : 0), 2, TILE_SIZE - (nTop !== "bus_asphalt" ? 4 : 0) - (nBot !== "bus_asphalt" ? 4 : 0));
+      }
+      break;
+    }
+
+    case "bus_sidewalk": {
+      // Crisp paved concrete sidewalk slabs (trotoar) separating asphalt highway from grass!
+      ctx.fillStyle = "#D4C0A0";
+      ctx.fillRect(x, y, S, S);
+      // Top bevel highlight
+      ctx.fillStyle = "#E6D6BC";
+      ctx.fillRect(x, y + 1, S, 3);
+      // Stone slab vertical joints every half tile
+      ctx.fillStyle = "#AD9778";
+      ctx.fillRect(x, y, 2, S);
+      ctx.fillRect(x + 16, y, 1, S);
+      // Warm surface speck
+      ctx.fillStyle = hash % 2 === 0 ? "#C8B392" : "#DFCEB2";
+      ctx.fillRect(x + 6, y + 14, 4, 2);
+      ctx.fillRect(x + 21, y + 20, 4, 2);
+      // Grounded bottom curb shadow
+      ctx.fillStyle = "#7D6B54";
+      ctx.fillRect(x, y + TILE_SIZE - 3, S, 3);
+      ctx.fillStyle = "#4E4133";
+      ctx.fillRect(x, y + TILE_SIZE - 1, S, 1);
       break;
     }
 
@@ -1011,13 +1051,64 @@ function drawProp(
       return;
     }
 
-    // === HALTE BUS DESA (PAINTERLY SHELTER + VINTAGE NUSANTARA BUS SPRITE!) ===
+    // === SEPARATED STARDEW-STYLE BUS STOP COMPONENTS ===
+    case "bus_vehicle":
     case "bus_stop": {
-      ctx.fillStyle = "rgba(18, 12, 8, 0.3)";
-      ctx.beginPath();
-      ctx.ellipse(x + w / 2 + 6, y + h - 5, w * 0.54, 12, 0, 0, Math.PI * 2);
-      ctx.fill();
-      drawGroundedSprite("bus_stop", 214, 122, 6);
+      drawGroundedSprite("bus_vehicle", 168, 78, 12);
+      return;
+    }
+
+    case "bus_ticket_machine": {
+      drawGroundedSprite("bus_ticket_machine", 26, 40, 2);
+      return;
+    }
+
+    case "bus_sign": {
+      drawGroundedSprite("bus_sign", 32, 56, 3);
+      return;
+    }
+
+    case "bus_bench": {
+      drawGroundedSprite("bus_bench", 54, 27, 2);
+      return;
+    }
+
+    // === WARM WOODEN ROADSIDE FENCE (STARDEW BUS STOP SIGNATURE!) ===
+    case "wood_fence": {
+      // Soft ground shadow under fence line
+      ctx.fillStyle = "rgba(22, 16, 10, 0.25)";
+      ctx.fillRect(x + 2, y + TILE_SIZE - 5, w - 4, 5);
+      // Horizontal rails running smoothly across entire fence segment
+      ctx.fillStyle = "#3E2616";
+      ctx.fillRect(x + 3, y + 11, w - 6, 5);
+      ctx.fillRect(x + 3, y + 20, w - 6, 5);
+      ctx.fillStyle = "#A46B39";
+      ctx.fillRect(x + 4, y + 12, w - 8, 3);
+      ctx.fillRect(x + 4, y + 21, w - 8, 3);
+      ctx.fillStyle = "#C68B53";
+      ctx.fillRect(x + 4, y + 12, w - 8, 1);
+      ctx.fillRect(x + 4, y + 21, w - 8, 1);
+      // Vertical wooden fence posts spaced every half tile (16px)
+      const postCount = prop.w * 2;
+      for (let i = 0; i <= postCount; i++) {
+        const px = x + i * 16 - 3;
+        if (px < x || px + 7 > x + w + 2) continue;
+        ctx.fillStyle = "#3B2414";
+        ctx.fillRect(px, y + 5, 7, 24);
+        ctx.fillStyle = "#915B2E";
+        ctx.fillRect(px + 1, y + 6, 5, 22);
+        ctx.fillStyle = "#BE834D";
+        ctx.fillRect(px + 1, y + 6, 2, 20);
+        ctx.fillStyle = "#D69E66";
+        ctx.fillRect(px + 1, y + 6, 5, 2); // sunlit post cap
+        // Occasional lush little green vine/tuft at post base
+        if ((prop.tx + i) % 3 === 0) {
+          ctx.fillStyle = "#2E6A34";
+          ctx.fillRect(px - 1, y + 24, 5, 4);
+          ctx.fillStyle = "#4D9A48";
+          ctx.fillRect(px, y + 23, 3, 3);
+        }
+      }
       return;
     }
 

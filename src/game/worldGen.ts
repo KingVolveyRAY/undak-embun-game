@@ -17,6 +17,9 @@ export const TILE_SIZE = 32;
 export const LADANG_W = 36;
 export const LADANG_H = 26;
 
+export const HALTE_W = 34;
+export const HALTE_H = 22;
+
 export const KAMPUNG_W = 36;
 export const KAMPUNG_H = 26;
 
@@ -122,6 +125,35 @@ export function buildLadangMap(): MapData {
   return { width: LADANG_W, height: LADANG_H, ground };
 }
 
+export function buildHalteMap(): MapData {
+  const ground = makeGrid(HALTE_W, HALTE_H, "grass");
+
+  // 1. North forest treeline & elevated rocky cliff on upper-right (Stardew Bus Stop framing!)
+  fillRect(ground, 0, 0, HALTE_W - 1, 3, "grass_lush");
+  fillRect(ground, 22, 0, HALTE_W - 1, 2, "terrace_wall");
+  fillRect(ground, 0, HALTE_H - 3, HALTE_W - 1, HALTE_H - 1, "grass_lush");
+
+  // 2. Full-width continuous paved asphalt highway (NEVER collides with dirt!)
+  fillRect(ground, 0, 4, HALTE_W - 1, 6, "bus_asphalt");
+
+  // 3. Clean concrete sidewalk (trotoar) directly beneath the boarding zone
+  fillRect(ground, 8, 7, 22, 7, "bus_sidewalk");
+
+  // 4. Organic winding dirt footpath connecting sidewalk down through the fence gate to village road
+  fillRect(ground, 12, 8, 13, 9, "dirt_path");
+  fillRect(ground, 13, 10, 14, 11, "dirt_path");
+  fillRect(ground, 12, 12, 13, 14, "dirt_path");
+
+  // Subtle decorative warm earth patches in meadow (just like Stardew's sunlit clearing)
+  fillRect(ground, 7, 10, 8, 11, "dirt_path");
+  fillRect(ground, 23, 10, 24, 11, "dirt_path");
+
+  // 5. Full-width East-West village dirt road connecting Ladang (West) <-> Kampung (East)
+  fillRect(ground, 0, 15, HALTE_W - 1, 17, "dirt_path");
+
+  return { width: HALTE_W, height: HALTE_H, ground };
+}
+
 export function buildKampungMap(): MapData {
   const ground = makeGrid(KAMPUNG_W, KAMPUNG_H, "grass");
 
@@ -129,22 +161,20 @@ export function buildKampungMap(): MapData {
   fillRect(ground, 0, KAMPUNG_H - 2, KAMPUNG_W - 1, KAMPUNG_H - 1, "grass_lush");
   fillRect(ground, KAMPUNG_W - 3, 0, KAMPUNG_W - 1, KAMPUNG_H - 1, "grass_lush");
 
-  // West entrance road coming from Ladang (matches y=9..11!)
+  // West entrance road coming from Halte Bus (matches y=9..11!)
   fillRect(ground, 0, 9, 31, 11, "dirt_path");
   // Neat stone porches directly in front of Warung, Bengkel, Balai Desa & Pos Ronda
   fillRect(ground, 6, 7, 15, 8, "stone_path");
   fillRect(ground, 20, 7, 29, 8, "stone_path");
   // North trail to Hutan & Gua
   fillRect(ground, 17, 0, 19, 9, "dirt_path");
-  // South boulevard toward Kandang Kuda & Halte Bus
+  // South boulevard toward Kandang Kuda & Rumah Warga (clean village dirt lanes, no asphalt!)
   fillRect(ground, 15, 11, 17, 20, "dirt_path");
   fillRect(ground, 15, 12, 17, 13, "stone_path");
-  fillRect(ground, 6, 18, 22, 20, "dirt_path");
-  // Asphalt bus lane on south-east for the Nusantara Bus!
-  fillRect(ground, 21, 19, 35, 22, "bus_asphalt");
+  fillRect(ground, 6, 18, 25, 20, "dirt_path");
 
   // Scenic village brook on east border with bridge
-  fillRect(ground, 32, 3, 33, 18, "irrigation");
+  fillRect(ground, 32, 3, 33, 21, "irrigation");
   ground[10][32] = "bamboo_bridge";
   ground[10][33] = "bamboo_bridge";
 
@@ -178,10 +208,12 @@ export function buildHutanMap(): MapData {
 export function buildPesisirMap(): MapData {
   const ground = makeGrid(PESISIR_W, PESISIR_H, "sand");
 
-  // Northern coastal road & lush palm bluff
-  fillRect(ground, 0, 0, PESISIR_W - 1, 5, "grass");
-  fillRect(ground, 0, 2, 16, 4, "bus_asphalt"); // bus arrival road
-  fillRect(ground, 14, 4, 20, 7, "dirt_path"); // walkway to beach & merchant
+  // Northern lush coastal ridge with full-width paved highway separated cleanly from sand by sidewalk & grass!
+  fillRect(ground, 0, 0, PESISIR_W - 1, 7, "grass");
+  fillRect(ground, 0, 0, PESISIR_W - 1, 1, "grass_lush");
+  fillRect(ground, 0, 2, PESISIR_W - 1, 4, "bus_asphalt"); // full-width coastal highway
+  fillRect(ground, 4, 5, 16, 5, "bus_sidewalk"); // clean concrete boarding sidewalk
+  fillRect(ground, 15, 6, 17, 8, "stone_path"); // clean paved steps down to beach & coastal merchant
 
   // Ocean covering southern third
   fillRect(ground, 0, 14, PESISIR_W - 1, PESISIR_H - 1, "ocean");
@@ -202,10 +234,11 @@ export function buildLembahMap(): MapData {
   // Mountain ridge north
   fillRect(ground, 0, 0, LEMBAH_W - 1, 2, "terrace_wall");
 
-  // Bus arrival road on west-south
-  fillRect(ground, 0, 16, 13, 19, "bus_asphalt");
-  fillRect(ground, 12, 8, 15, 17, "stone_path");
-  fillRect(ground, 12, 8, 26, 10, "stone_path");
+  // Full-width highland asphalt road cleanly separated by concrete sidewalk & stone stairs!
+  fillRect(ground, 0, 18, LEMBAH_W - 1, 20, "bus_asphalt");
+  fillRect(ground, 4, 17, 16, 17, "bus_sidewalk");
+  fillRect(ground, 13, 8, 15, 16, "stone_path");
+  fillRect(ground, 13, 8, 26, 10, "stone_path");
 
   // Natural Steaming Hot Spring (Pemandian Air Panas Alami) — walkable healing pool!
   fillRect(ground, 20, 5, 28, 12, "stone_path"); // stone deck rim
@@ -256,6 +289,7 @@ export function buildRumahMap(): MapData {
 }
 
 export const LADANG_MAP = buildLadangMap();
+export const HALTE_MAP = buildHalteMap();
 export const KAMPUNG_MAP = buildKampungMap();
 export const HUTAN_MAP = buildHutanMap();
 export const PESISIR_MAP = buildPesisirMap();
@@ -270,6 +304,8 @@ export function getMap(scene: SceneId): MapData {
   switch (scene) {
     case "ladang":
       return LADANG_MAP;
+    case "halte":
+      return HALTE_MAP;
     case "kampung":
       return KAMPUNG_MAP;
     case "hutan":
@@ -377,8 +413,8 @@ export function createInitialProps(): WorldProp[] {
       w: 1,
       h: 1,
       solid: true,
-      label: "Papan Arah: Kampung Warga ->",
-      signText: "Ke Timur (->): Kampung Warga (Warung Bu Sari, Bengkel Kang Asep, Kandang Kuda & Halte Bus).",
+      label: "Papan Arah: Halte Bus & Kampung ->",
+      signText: "Ke Timur (->): Wilayah Halte Bus Nusantara, lalu terus ke Timur menuju Kampung Warga (Warung Bu Sari, Bengkel Kang Asep, Kandang Kuda).",
     },
     {
       id: "sign_north_hutan",
@@ -426,7 +462,87 @@ export function createInitialProps(): WorldProp[] {
     { id: "melati_2", scene: "ladang", kind: "wild_flower", tx: 14, ty: 23, w: 1, h: 1, solid: false, label: "Bunga Melati Liar" },
 
     // =========================================================================
-    // 2. KAMPUNG WARGA (SEPARATED VILLAGE TOWN: SHOPS, BLACKSMITH, STABLE, BUS)
+    // 1B. HALTE BUS NUSANTARA (DEDICATED BUS STOP ZONE: LADANG <-> HALTE <-> KAMPUNG)
+    // =========================================================================
+    {
+      id: "halte_bus_vehicle",
+      scene: "halte",
+      kind: "bus_vehicle",
+      tx: 11,
+      ty: 4,
+      w: 5,
+      h: 2,
+      solid: true,
+      label: "Bus Desa Nusantara (Naik ke Pesisir / Lembah Kabut)",
+    },
+    {
+      id: "halte_ticket_machine",
+      scene: "halte",
+      kind: "bus_ticket_machine",
+      tx: 8,
+      ty: 7,
+      w: 1,
+      h: 1,
+      solid: true,
+      label: "Mesin Tiket Bus Desa (Rp50)",
+    },
+    {
+      id: "halte_bus_sign",
+      scene: "halte",
+      kind: "bus_sign",
+      tx: 18,
+      ty: 7,
+      w: 1,
+      h: 1,
+      solid: true,
+      label: "Plang Halte Bus Nusantara",
+      signText: "HALTE BUS DESA NUSANTARA — Rute: Pesisir Selatan (Pantai & Dermaga) & Lembah Kabut (Pemandian Air Panas). Beli tiket Rp50 di Mesin Tiket atau langsung naik bus!",
+    },
+    {
+      id: "halte_bus_bench",
+      scene: "halte",
+      kind: "bus_bench",
+      tx: 20,
+      ty: 7,
+      w: 2,
+      h: 1,
+      solid: true,
+      label: "Bangku Tunggu Halte Bus",
+    },
+    {
+      id: "sign_halte_crossroad",
+      scene: "halte",
+      kind: "signpost",
+      tx: 11,
+      ty: 14,
+      w: 1,
+      h: 1,
+      solid: true,
+      label: "Penunjuk Arah Halte Bus",
+      signText: "<- Barat: Lahan & Sawahmu | Utara ^: Halte Bus Nusantara | Timur ->: Kampung Warga Embun.",
+    },
+    // Wooden roadside fences framing the dirt village road (Stardew Bus Stop signature!)
+    { id: "halte_fence_nw", scene: "halte", kind: "wood_fence", tx: 2, ty: 14, w: 9, h: 1, solid: true, label: "Pagar Kayu Jalan Desa" },
+    { id: "halte_fence_ne", scene: "halte", kind: "wood_fence", tx: 15, ty: 14, w: 17, h: 1, solid: true, label: "Pagar Kayu Jalan Desa" },
+    { id: "halte_fence_s", scene: "halte", kind: "wood_fence", tx: 2, ty: 18, w: 30, h: 1, solid: true, label: "Pagar Kayu Jalan Desa" },
+    // Lush roadside trees, flowers & lanterns around Halte Bus
+    { id: "halte_lantern_1", scene: "halte", kind: "lantern", tx: 7, ty: 7, w: 1, h: 1, solid: true, lit: true, label: "Lampu Halte Bus" },
+    { id: "halte_lantern_2", scene: "halte", kind: "lantern", tx: 23, ty: 7, w: 1, h: 1, solid: true, lit: true, label: "Lampu Halte Bus" },
+    { id: "halte_tree_1", scene: "halte", kind: "tree_beringin", tx: 2, ty: 1, w: 2, h: 2, solid: true, hp: 10, maxHp: 10, label: "Beringin Pinggir Jalan" },
+    { id: "halte_tree_2", scene: "halte", kind: "tree_mangga", tx: 10, ty: 1, w: 1, h: 1, solid: true, hp: 6, maxHp: 6, hasFruit: true, label: "Pohon Mangga" },
+    { id: "halte_tree_3", scene: "halte", kind: "tree_bambu", tx: 18, ty: 1, w: 1, h: 1, solid: true, hp: 4, maxHp: 4, label: "Rumpun Bambu" },
+    { id: "halte_tree_4", scene: "halte", kind: "tree_mangga", tx: 3, ty: 9, w: 1, h: 1, solid: true, hp: 6, maxHp: 6, hasFruit: true, label: "Pohon Mangga" },
+    { id: "halte_tree_5", scene: "halte", kind: "tree_kelapa", tx: 19, ty: 10, w: 1, h: 1, solid: true, hp: 5, maxHp: 5, hasFruit: true, label: "Pohon Kelapa" },
+    { id: "halte_tree_6", scene: "halte", kind: "tree_pisang", tx: 27, ty: 9, w: 1, h: 1, solid: true, hp: 3, maxHp: 3, hasFruit: true, label: "Pohon Pisang" },
+    { id: "halte_tree_7", scene: "halte", kind: "tree_bambu", tx: 30, ty: 10, w: 1, h: 1, solid: true, hp: 4, maxHp: 4, label: "Rumpun Bambu" },
+    { id: "halte_tree_8", scene: "halte", kind: "tree_mangga", tx: 5, ty: 20, w: 1, h: 1, solid: true, hp: 6, maxHp: 6, label: "Pohon Mangga" },
+    { id: "halte_tree_9", scene: "halte", kind: "tree_kelapa", tx: 26, ty: 20, w: 1, h: 1, solid: true, hp: 5, maxHp: 5, label: "Pohon Kelapa" },
+    { id: "halte_flower_1", scene: "halte", kind: "wild_flower", tx: 9, ty: 12, w: 1, h: 1, solid: false, label: "Bunga Melati Liar" },
+    { id: "halte_flower_2", scene: "halte", kind: "wild_flower", tx: 16, ty: 11, w: 1, h: 1, solid: false, label: "Bunga Melati Liar" },
+    { id: "halte_flower_3", scene: "halte", kind: "wild_flower", tx: 24, ty: 12, w: 1, h: 1, solid: false, label: "Bunga Melati Liar" },
+
+    // =========================================================================
+    // 2. KAMPUNG WARGA (SEPARATED VILLAGE TOWN: SHOPS, BLACKSMITH, STABLE)
     // =========================================================================
     {
       id: "warung_bu_sari",
@@ -506,17 +622,6 @@ export function createInitialProps(): WorldProp[] {
       label: "Kandang Kuda Sumbawa (Adopsi Tunggangan)",
     },
     {
-      id: "halte_bus_kampung",
-      scene: "kampung",
-      kind: "bus_stop",
-      tx: 23,
-      ty: 15,
-      w: 5,
-      h: 3,
-      solid: true,
-      label: "Halte Bus Desa (Ke Pesisir & Lembah Kabut)",
-    },
-    {
       id: "rumah_warga_1",
       scene: "kampung",
       kind: "village_house",
@@ -547,8 +652,8 @@ export function createInitialProps(): WorldProp[] {
       w: 1,
       h: 1,
       solid: true,
-      label: "<- Kembali ke Lahan & Sawah Pemain",
-      signText: "Ke Barat (<-): Lahan Sawah Berundak & Rumah Limasan milikmu.",
+      label: "<- Ke Halte Bus & Lahan Sawah",
+      signText: "Ke Barat (<-): Wilayah Halte Bus Nusantara, lalu terus ke Barat menuju Lahan Sawah & Rumah Limasan milikmu.",
     },
     {
       id: "sign_kampung_north",
@@ -567,10 +672,12 @@ export function createInitialProps(): WorldProp[] {
     { id: "lantern_k1", scene: "kampung", kind: "lantern", tx: 5, ty: 8, w: 1, h: 1, solid: true, lit: true, label: "Lentera Kampung" },
     { id: "lantern_k2", scene: "kampung", kind: "lantern", tx: 16, ty: 8, w: 1, h: 1, solid: true, lit: true, label: "Lentera Kampung" },
     { id: "lantern_k3", scene: "kampung", kind: "lantern", tx: 22, ty: 8, w: 1, h: 1, solid: true, lit: true, label: "Lentera Kampung" },
-    { id: "lantern_k4", scene: "kampung", kind: "lantern", tx: 22, ty: 18, w: 1, h: 1, solid: true, lit: true, label: "Lentera Halte Bus" },
+    { id: "lantern_k4", scene: "kampung", kind: "lantern", tx: 24, ty: 18, w: 1, h: 1, solid: true, lit: true, label: "Lentera Jalan Kampung" },
     { id: "tree_k1", scene: "kampung", kind: "tree_beringin", tx: 2, ty: 3, w: 2, h: 2, solid: true, hp: 10, maxHp: 10, label: "Beringin Alun-Alun" },
     { id: "tree_k2", scene: "kampung", kind: "tree_mangga", tx: 30, ty: 12, w: 1, h: 1, solid: true, hp: 6, maxHp: 6, hasFruit: true, label: "Pohon Mangga Kampung" },
     { id: "tree_k3", scene: "kampung", kind: "tree_kelapa", tx: 12, ty: 21, w: 1, h: 1, solid: true, hp: 5, maxHp: 5, hasFruit: true, label: "Pohon Kelapa" },
+    { id: "tree_k4", scene: "kampung", kind: "tree_pisang", tx: 27, ty: 16, w: 1, h: 1, solid: true, hp: 3, maxHp: 3, hasFruit: true, label: "Pohon Pisang Kampung" },
+    { id: "flower_k1", scene: "kampung", kind: "wild_flower", tx: 24, ty: 15, w: 1, h: 1, solid: false, label: "Bunga Melati Kampung" },
 
     // =========================================================================
     // 3. HUTAN BAMBU & BUKIT GUA (NORTH OF LADANG & KAMPUNG -> CAVE ENTRANCE)
@@ -619,31 +726,65 @@ export function createInitialProps(): WorldProp[] {
     // 4. PESISIR SELATAN (VIA BUS — BEACH, OCEAN FISHING PIER, COASTAL MERCHANT)
     // =========================================================================
     {
-      id: "halte_bus_pesisir",
+      id: "pesisir_bus_vehicle",
       scene: "pesisir",
-      kind: "bus_stop",
-      tx: 5,
-      ty: 1,
+      kind: "bus_vehicle",
+      tx: 6,
+      ty: 2,
       w: 5,
-      h: 3,
+      h: 2,
       solid: true,
-      label: "Halte Bus Pesisir (Kembali / Pindah Tujuan)",
+      label: "Bus Desa Nusantara (Kembali ke Halte / Pindah Tujuan)",
+    },
+    {
+      id: "pesisir_ticket_machine",
+      scene: "pesisir",
+      kind: "bus_ticket_machine",
+      tx: 4,
+      ty: 5,
+      w: 1,
+      h: 1,
+      solid: true,
+      label: "Mesin Tiket Bus Pesisir (Rp50)",
+    },
+    {
+      id: "pesisir_bus_sign",
+      scene: "pesisir",
+      kind: "bus_sign",
+      tx: 12,
+      ty: 5,
+      w: 1,
+      h: 1,
+      solid: true,
+      label: "Plang Halte Pesisir Selatan",
+      signText: "HALTE PESISIR SELATAN — Naik Bus kembali ke Halte Bus Desa atau bertamasya ke Lembah Kabut.",
+    },
+    {
+      id: "pesisir_bus_bench",
+      scene: "pesisir",
+      kind: "bus_bench",
+      tx: 13,
+      ty: 5,
+      w: 2,
+      h: 1,
+      solid: true,
+      label: "Bangku Tunggu Halte Pesisir",
     },
     {
       id: "pedagang_pesisir",
       scene: "pesisir",
       kind: "coastal_merchant",
       tx: 21,
-      ty: 4,
+      ty: 6,
       w: 4,
       h: 3,
       solid: true,
       label: "Kios Pedagang Pesisir (Buah Stamina & Benih)",
     },
-    { id: "pesisir_kelapa_1", scene: "pesisir", kind: "tree_kelapa", tx: 2, ty: 6, w: 1, h: 1, solid: true, hp: 5, maxHp: 5, hasFruit: true, label: "Pohon Kelapa Pantai" },
-    { id: "pesisir_kelapa_2", scene: "pesisir", kind: "tree_kelapa", tx: 11, ty: 6, w: 1, h: 1, solid: true, hp: 5, maxHp: 5, hasFruit: true, label: "Pohon Kelapa Pantai" },
-    { id: "pesisir_kelapa_3", scene: "pesisir", kind: "tree_kelapa", tx: 27, ty: 5, w: 1, h: 1, solid: true, hp: 5, maxHp: 5, hasFruit: true, label: "Pohon Kelapa Pantai" },
-    { id: "pesisir_kelapa_4", scene: "pesisir", kind: "tree_kelapa", tx: 30, ty: 7, w: 1, h: 1, solid: true, hp: 5, maxHp: 5, hasFruit: true, label: "Pohon Kelapa Pantai" },
+    { id: "pesisir_kelapa_1", scene: "pesisir", kind: "tree_kelapa", tx: 2, ty: 8, w: 1, h: 1, solid: true, hp: 5, maxHp: 5, hasFruit: true, label: "Pohon Kelapa Pantai" },
+    { id: "pesisir_kelapa_2", scene: "pesisir", kind: "tree_kelapa", tx: 10, ty: 9, w: 1, h: 1, solid: true, hp: 5, maxHp: 5, hasFruit: true, label: "Pohon Kelapa Pantai" },
+    { id: "pesisir_kelapa_3", scene: "pesisir", kind: "tree_kelapa", tx: 27, ty: 7, w: 1, h: 1, solid: true, hp: 5, maxHp: 5, hasFruit: true, label: "Pohon Kelapa Pantai" },
+    { id: "pesisir_kelapa_4", scene: "pesisir", kind: "tree_kelapa", tx: 30, ty: 8, w: 1, h: 1, solid: true, hp: 5, maxHp: 5, hasFruit: true, label: "Pohon Kelapa Pantai" },
     { id: "kerang_1", scene: "pesisir", kind: "seashell", tx: 8, ty: 11, w: 1, h: 1, solid: false, label: "Kerang Mutiara" },
     { id: "kerang_2", scene: "pesisir", kind: "seashell", tx: 24, ty: 11, w: 1, h: 1, solid: false, label: "Kerang Mutiara" },
     { id: "kerang_3", scene: "pesisir", kind: "seashell", tx: 12, ty: 12, w: 1, h: 1, solid: false, label: "Kerang Mutiara" },
@@ -654,15 +795,49 @@ export function createInitialProps(): WorldProp[] {
     // 5. LEMBAH KABUT (VIA BUS — HIGHLAND TEA PLANTATION & HEALING HOT SPRING)
     // =========================================================================
     {
-      id: "halte_bus_lembah",
+      id: "lembah_bus_vehicle",
       scene: "lembah",
-      kind: "bus_stop",
-      tx: 4,
-      ty: 15,
+      kind: "bus_vehicle",
+      tx: 6,
+      ty: 18,
       w: 5,
-      h: 3,
+      h: 2,
       solid: true,
-      label: "Halte Bus Lembah Kabut (Kembali / Pindah Tujuan)",
+      label: "Bus Desa Nusantara (Kembali ke Halte / Pindah Tujuan)",
+    },
+    {
+      id: "lembah_ticket_machine",
+      scene: "lembah",
+      kind: "bus_ticket_machine",
+      tx: 4,
+      ty: 17,
+      w: 1,
+      h: 1,
+      solid: true,
+      label: "Mesin Tiket Bus Lembah Kabut (Rp50)",
+    },
+    {
+      id: "lembah_bus_sign",
+      scene: "lembah",
+      kind: "bus_sign",
+      tx: 11,
+      ty: 17,
+      w: 1,
+      h: 1,
+      solid: true,
+      label: "Plang Halte Lembah Kabut",
+      signText: "HALTE LEMBAH KABUT — Naik Bus kembali ke Halte Bus Desa atau menuju Pesisir Selatan.",
+    },
+    {
+      id: "lembah_bus_bench",
+      scene: "lembah",
+      kind: "bus_bench",
+      tx: 12,
+      ty: 17,
+      w: 2,
+      h: 1,
+      solid: true,
+      label: "Bangku Tunggu Halte Lembah",
     },
     {
       id: "sign_hot_spring",

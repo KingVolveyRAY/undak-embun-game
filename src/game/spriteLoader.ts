@@ -23,6 +23,10 @@ export type SpriteKey =
   | "shipping_box"
   | "stable"
   | "bus_stop"
+  | "bus_vehicle"
+  | "bus_ticket_machine"
+  | "bus_sign"
+  | "bus_bench"
   | "cave_entrance"
   | "coastal_merchant"
   | "horse_side"
@@ -80,7 +84,10 @@ const ALL_KEYS: SpriteKey[] = [
   "shipping_basket",
   "shipping_box",
   "stable",
-  "bus_stop",
+  "bus_vehicle",
+  "bus_ticket_machine",
+  "bus_sign",
+  "bus_bench",
   "cave_entrance",
   "coastal_merchant",
   "horse_side",

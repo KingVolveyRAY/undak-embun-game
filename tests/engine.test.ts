@@ -27,20 +27,24 @@ import {
   transferSlotBetween,
   upgradeTool,
 } from "@/game/engine";
-import { LADANG_W, TILE_SIZE, isAdjacentToIrrigation, isFarmableTile } from "@/game/worldGen";
+import { HALTE_W, LADANG_W, TILE_SIZE, isAdjacentToIrrigation, isFarmableTile } from "@/game/worldGen";
 
 describe("Undak Embun v2 Game Engine", () => {
-  it("separates player farm (ladang) from kampung warga, spawns only farm slimes on ladang, and includes starter sword + shipping box", () => {
+  it("separates player farm (ladang), dedicated halte bus zone, and kampung warga with separated bus components", () => {
     const state = createInitialGameState("Raka", "Desa Embun");
     expect(state.scene).toBe("ladang");
     expect(state.inventory[0]?.itemId).toBe("cangkul");
     expect(state.inventory[6]?.itemId).toBe("pedang_kayu");
 
-    // Farm has Rumah Limasan & Kotak Penjualan, while Warung/Forge/NPCs live in Kampung!
+    // Farm has Rumah Limasan & Kotak Penjualan; Halte Bus has separated Bus/Ticket/Sign/Bench; Kampung has shops & stable!
     expect(state.props.some((p) => p.scene === "ladang" && p.kind === "shipping_box")).toBe(true);
+    expect(state.props.some((p) => p.scene === "halte" && p.kind === "bus_vehicle")).toBe(true);
+    expect(state.props.some((p) => p.scene === "halte" && p.kind === "bus_ticket_machine")).toBe(true);
+    expect(state.props.some((p) => p.scene === "halte" && p.kind === "bus_sign")).toBe(true);
+    expect(state.props.some((p) => p.scene === "halte" && p.kind === "bus_bench")).toBe(true);
     expect(state.props.some((p) => p.scene === "kampung" && p.kind === "warung")).toBe(true);
     expect(state.props.some((p) => p.scene === "kampung" && p.kind === "forge")).toBe(true);
-    expect(state.props.some((p) => p.scene === "kampung" && p.kind === "bus_stop")).toBe(true);
+    expect(state.props.some((p) => p.scene === "kampung" && p.kind === "bus_stop")).toBe(false);
     expect(state.props.some((p) => p.scene === "kampung" && p.kind === "stable")).toBe(true);
     expect(state.npcs.every((n) => n.scene === "kampung")).toBe(true);
 
@@ -49,22 +53,31 @@ describe("Undak Embun v2 Game Engine", () => {
     expect(state.monsters.every((m) => m.scene === "ladang" && m.kind === "slime_hijau")).toBe(true);
   });
 
-  it("triggers smooth fade transition from ladang right edge to kampung warga and back", () => {
+  it("triggers smooth fade transitions ladang -> halte -> kampung and rides Bus Desa to pesisir & back to halte", () => {
     const state = createInitialGameState();
     const events: EngineEvent[] = [];
 
-    // Walk to eastern border of ladang (y=10.5, x near right edge)
+    // Walk to eastern border of ladang -> enters dedicated Halte Bus Nusantara!
     state.player.x = (LADANG_W - 0.9) * TILE_SIZE;
     state.player.y = 10.5 * TILE_SIZE;
     tickGame(state, 0.04, { dx: 1, dy: 0 }, events);
 
     expect(state.sceneTransition?.active).toBe(true);
-    expect(state.sceneTransition?.targetScene).toBe("kampung");
+    expect(state.sceneTransition?.targetScene).toBe("halte");
 
+    applySceneTransitionNow(state);
+    expect(state.scene).toBe("halte");
+
+    // Walk to eastern border of halte -> enters Kampung Warga!
+    state.sceneTransition = null;
+    state.player.x = (HALTE_W - 0.9) * TILE_SIZE;
+    state.player.y = 16.4 * TILE_SIZE;
+    tickGame(state, 0.04, { dx: 1, dy: 0 }, events);
+    expect((state.sceneTransition as { targetScene?: string } | null)?.targetScene).toBe("kampung");
     applySceneTransitionNow(state);
     expect(state.scene).toBe("kampung");
 
-    // Now ride Bus Desa from Kampung to Pesisir Selatan!
+    // Now ride Bus Desa to Pesisir Selatan and back to Halte Bus Nusantara!
     state.sceneTransition = null;
     const beforeBus = state.rupiah;
     expect(rideBusTo(state, "pesisir", events)).toBe(true);
@@ -72,6 +85,11 @@ describe("Undak Embun v2 Game Engine", () => {
     expect(events.some((e) => e.sound === "bus")).toBe(true);
     applySceneTransitionNow(state);
     expect(state.scene).toBe("pesisir");
+
+    state.sceneTransition = null;
+    expect(rideBusTo(state, "halte", events)).toBe(true);
+    applySceneTransitionNow(state);
+    expect(state.scene).toBe("halte");
   });
 
   it("hoes, plants, waters, grows overnight, and auto-sells Shipping Box every morning with wakeup SFX", () => {

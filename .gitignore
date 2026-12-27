@@ -7,6 +7,10 @@ coverage/
 .env.*.local
 .vercel
 *.log
+*.tsbuildinfo
 .DS_Store
 Thumbs.db
 .playwright-mcp/
+.tmp-maps/
+__pycache__/
+scripts/__pycache__/

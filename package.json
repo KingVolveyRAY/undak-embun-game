@@ -3,17 +3,27 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || exit 0",
+    "hooks:install": "git config core.hooksPath .githooks",
+    "clean": "node scripts/clean-cache.mjs",
+    "clean:full": "node scripts/clean-cache.mjs --full",
+    "predev": "node scripts/clean-cache.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/clean-cache.mjs --full",
     "build": "next build",
+    "postbuild": "node scripts/clean-cache.mjs",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "tilesets:build": "python scripts/build_tilesets.py",
+    "maps:export": "npx tsc scripts/export-tiled-maps.ts --outDir .tmp-maps --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck --target ES2022 && node .tmp-maps/scripts/export-tiled-maps.js && node -e \"require('fs').rmSync('.tmp-maps',{recursive:true,force:true})\""
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",
     "next": "^16.1.6",
+    "phaser": "^4.3.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4"
   },

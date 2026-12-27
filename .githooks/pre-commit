@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+
+# Auto-clean temporary build/test/QA caches before commit
+if command -v node >/dev/null 2>&1 && [ -f "scripts/clean-cache.mjs" ]; then
+  node scripts/clean-cache.mjs
+fi
+
+# Prevent accidentally committing secret env files or tsbuildinfo cache
+if git diff --cached --name-only | grep -qE '(^\.env(\.|$)|\.tsbuildinfo$)'; then
+  echo "[pre-commit] Blocked: .env or .tsbuildinfo file is staged. Unstaging cache/secret files."
+  git reset -q HEAD -- '*.tsbuildinfo' '.env' '.env.*' 2>/dev/null || true
+fi

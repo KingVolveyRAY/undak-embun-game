@@ -1,0 +1,18 @@
+#!/bin/sh
+
+# 1. Auto-clean temporary caches right after every commit
+if command -v node >/dev/null 2>&1 && [ -f "scripts/clean-cache.mjs" ]; then
+  node scripts/clean-cache.mjs
+fi
+
+# 2. Auto-push current branch to origin (set SKIP_AUTO_PUSH=1 to bypass)
+if [ "${SKIP_AUTO_PUSH:-0}" = "1" ]; then
+  echo "[post-commit] SKIP_AUTO_PUSH=1 detected; skipping auto-push."
+  exit 0
+fi
+
+BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
+if [ -n "$BRANCH" ] && [ "$BRANCH" != "HEAD" ] && git remote get-url origin >/dev/null 2>&1; then
+  echo "[post-commit] Auto-pushing branch '$BRANCH' to origin..."
+  git push origin "$BRANCH" || echo "[post-commit] Warning: auto-push failed (check network/auth); commit is still saved locally."
+fi

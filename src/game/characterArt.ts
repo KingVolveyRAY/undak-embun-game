@@ -69,10 +69,14 @@ function shadeHex(hex: string, factor: number): string {
   return `rgb(${r},${g},${b})`;
 }
 
+export const FARMER_FRAME_W = 32;
+export const FARMER_FRAME_H = 42;
+
 /**
- * Renders the player's customized Nusantara 16-bit pixel-art character with dark espresso pixel outlines,
- * shading, animated walk stride, hair, hat, shirt & woven golden sash.
- * Anchored at feet center (0, 0), ~28px wide x 38px tall at scale=1.
+ * Renders the player's customized Nusantara 16-bit pixel-art character matching
+ * the exact 16x21 -> 32x42 proportions, soft rounded shading, and warm espresso
+ * outlines of `player_down.png` and `npc_*.png` (zero mixels!).
+ * Anchored at feet center (x, y).
  */
 export function drawCustomFarmer(
   ctx: CanvasRenderingContext2D,
@@ -85,205 +89,270 @@ export function drawCustomFarmer(
   scale = 1,
 ): void {
   const app = appearance || DEFAULT_APPEARANCE;
-  const step = moving ? Math.sin(animTime * 1.15) : 0;
-  const leftLegY = step > 0.25 ? -2 : 0;
-  const rightLegY = step < -0.25 ? -2 : 0;
-  const armSwing = moving ? Math.sin(animTime * 1.15) * 1.8 : 0;
+  const phase = moving ? Math.sin(animTime * 1.15) : 0;
+  const stride = phase > 0.3 ? 1 : phase < -0.3 ? -1 : 0;
+  const bob = stride !== 0 ? -1 : 0;
 
-  const OUT = "#2B1910";
+  const OUT = "#2F1B10";
   const skin = app.skinColor;
-  const skinDark = shadeHex(skin, 0.84);
+  const skinHi = shadeHex(skin, 1.09);
+  const skinMid = shadeHex(skin, 0.92);
+  const skinDk = shadeHex(skin, 0.8);
   const hair = app.hairColor;
-  const hairHi = shadeHex(hair, 1.28);
+  const hairHi = shadeHex(hair, 1.32);
+  const hairDk = shadeHex(hair, 0.76);
   const shirt = app.shirtColor;
-  const shirtDark = shadeHex(shirt, 0.76);
   const shirtHi = shadeHex(shirt, 1.18);
+  const shirtDk = shadeHex(shirt, 0.76);
   const pants = app.pantsColor;
-  const pantsDark = shadeHex(pants, 0.75);
+  const pantsHi = shadeHex(pants, 1.16);
+  const pantsDk = shadeHex(pants, 0.74);
 
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
   if (scale !== 1) ctx.scale(scale, scale);
 
-  // Pixel grid helper on 1.5px chunky pixel units so proportions match `player_down.png` (30x39)
-  const P = 1.5;
-  const px = (gx: number, gy: number, gw: number, gh: number, col: string) => {
+  // Exact 2px logical pixel grid matching 32x42 native villager sprites (origin at feet center: gx=-8..+7, gy=-21..0)
+  const P = 2;
+  const p = (gx: number, gy: number, gw: number, gh: number, col: string) => {
     ctx.fillStyle = col;
-    ctx.fillRect(Math.round(gx * P), Math.round(gy * P), Math.round(gw * P), Math.round(gh * P));
+    ctx.fillRect(gx * P, gy * P, gw * P, gh * P);
   };
 
-  // === 1. LEGS & SANDALS / BOOTS ===
+  // === 1. LEGS & SANDALS (rounded hem & stepping stride) ===
   if (dir === "left" || dir === "right") {
     const flip = dir === "left" ? -1 : 1;
     ctx.save();
     ctx.scale(flip, 1);
-    const lOff = Math.round(step * 2);
+    const backOff = -stride;
+    const frontOff = stride;
     // Back leg
-    px(-3 - lOff, -6, 4, 6, OUT);
-    px(-2 - lOff, -5, 2, 4, pantsDark);
+    p(-2 + backOff, -4, 3, 3, OUT);
+    p(-1 + backOff, -4, 1, 2, pantsDk);
     // Front leg
-    px(-1 + lOff, -6, 5, 6, OUT);
-    px(0 + lOff, -5, 3, 4, pants);
-    px(0 + lOff, -2, 3, 1, "#4A2E1A");
+    p(-1 + frontOff, -5, 4, 4, OUT);
+    p(0 + frontOff, -4, 2, 2, pants);
+    p(0 + frontOff, -4, 1, 2, pantsHi);
+    p(0 + frontOff, -2, 2, 1, "#5A3820"); // leather sandal
     ctx.restore();
   } else {
-    // Left leg
-    px(-5, -6 + leftLegY * 0.5, 5, 6, OUT);
-    px(-4, -5 + leftLegY * 0.5, 3, 4, pants);
-    px(-4, -2 + leftLegY * 0.5, 3, 1, "#4A2E1A");
+    const lShort = stride > 0 ? 1 : 0;
+    const rShort = stride < 0 ? 1 : 0;
+    // Left leg (anchored cleanly at waist so stride never leaves a gap!)
+    p(-4, -5, 4, 4 - lShort, OUT);
+    p(-3, -4, 2, 2 - lShort, pants);
+    p(-3, -4, 1, 2 - lShort, pantsHi);
+    p(-3, -2 - lShort, 2, 1, "#5A3820");
     // Right leg
-    px(0, -6 + rightLegY * 0.5, 5, 6, OUT);
-    px(1, -5 + rightLegY * 0.5, 3, 4, pants);
-    px(1, -2 + rightLegY * 0.5, 3, 1, "#4A2E1A");
-    // Pants belt join
-    px(-4, -7, 8, 2, pantsDark);
+    p(0, -5, 4, 4 - rShort, OUT);
+    p(1, -4, 2, 2 - rShort, pants);
+    p(1, -4, 1, 2 - rShort, pantsHi);
+    p(1, -2 - rShort, 2, 1, "#5A3820");
+    // Waist bridge
+    p(-3, -5, 6, 1, pantsDk);
   }
 
-  // === 2. TORSO / NUSANTARA TUNIC + GOLDEN SASH ===
+  // === 2. TORSO / ROUNDED NUSANTARA TUNIC + GOLDEN SASH ===
+  const ty = bob;
   if (dir === "left" || dir === "right") {
-    px(-5, -15, 10, 9, OUT);
-    px(-4, -14, 8, 7, shirt);
-    px(-4, -14, 8, 2, shirtHi);
-    px(-4, -8, 8, 1, shirtDark);
-    // Woven golden sash
-    px(-4, -10, 8, 2, "#E8B44C");
-    px(-4, -9, 8, 1, "#C98A1A");
-    // Side arm swinging
-    const ay = Math.round(armSwing * 0.5);
-    px(-2 + ay, -13, 4, 6, OUT);
-    px(-1 + ay, -12, 2, 3, shirtHi);
-    px(-1 + ay, -9, 2, 2, skin);
+    const flip = dir === "left" ? -1 : 1;
+    ctx.save();
+    ctx.scale(flip, 1);
+    // Tunic silhouette (soft rounded shoulders)
+    p(-3, -11 + ty, 7, 6, OUT);
+    p(-4, -10 + ty, 9, 4, OUT);
+    p(-3, -10 + ty, 7, 4, shirt);
+    p(-2, -10 + ty, 5, 1, shirtHi);
+    p(-3, -7 + ty, 7, 1, shirtDk);
+    // Woven golden waist sash
+    p(-3, -8 + ty, 7, 1, "#E8B44C");
+    p(-2, -8 + ty, 4, 1, "#F6D47A");
+    // Swinging side arm
+    const ax = stride;
+    p(-1 + ax, -10 + ty, 3, 4, OUT);
+    p(0 + ax, -9 + ty, 1, 2, shirtHi);
+    p(0 + ax, -7 + ty, 1, 1, skin);
+    ctx.restore();
   } else {
-    px(-6, -15, 12, 9, OUT);
-    px(-5, -14, 10, 7, shirt);
-    px(-5, -14, 10, 2, shirtHi);
-    px(-5, -8, 10, 1, shirtDark);
-    // Woven Nusantara golden waist sash
-    px(-5, -10, 10, 2, "#E8B44C");
-    px(-5, -9, 10, 1, "#C98A1A");
-    // Collar detail (front only)
+    // Rounded torso outline matching `player_down.png`
+    p(-4, -11 + ty, 8, 6, OUT);
+    p(-5, -10 + ty, 10, 4, OUT);
+    p(-4, -10 + ty, 8, 4, shirt);
+    p(-3, -10 + ty, 6, 1, shirtHi);
+    p(-4, -7 + ty, 8, 1, shirtDk);
+    // Golden batik sash
+    p(-4, -8 + ty, 8, 1, "#E8B44C");
+    p(-2, -8 + ty, 4, 1, "#F6D47A");
+    // Subtle collar V-neck (front view)
     if (dir === "down") {
-      px(-2, -14, 4, 2, skinDark);
+      p(-1, -10 + ty, 2, 1, skinMid);
     }
-    // Left & right arms
-    px(-8, -14 - Math.round(armSwing * 0.4), 3, 6, OUT);
-    px(-7, -13 - Math.round(armSwing * 0.4), 2, 2, shirt);
-    px(-7, -11 - Math.round(armSwing * 0.4), 2, 2, skin);
+    // Left & right arms with soft hands
+    const lArm = stride > 0 ? -1 : 0;
+    const rArm = stride < 0 ? -1 : 0;
+    p(-6, -10 + ty + lArm, 3, 4, OUT);
+    p(-5, -9 + ty + lArm, 1, 1, shirtHi);
+    p(-5, -8 + ty + lArm, 1, 1, skin);
 
-    px(5, -14 + Math.round(armSwing * 0.4), 3, 6, OUT);
-    px(5, -13 + Math.round(armSwing * 0.4), 2, 2, shirt);
-    px(5, -11 + Math.round(armSwing * 0.4), 2, 2, skin);
+    p(3, -10 + ty + rArm, 3, 4, OUT);
+    p(4, -9 + ty + rArm, 1, 1, shirt);
+    p(4, -8 + ty + rArm, 1, 1, skin);
   }
 
-  // === 3. BACK HAIR (FOR LONG HAIR STYLES BEHIND HEAD) ===
+  // === 3. BACK HAIR (LONG / CURLY STYLES) ===
   if (app.hatStyle !== "kerudung" && (app.hairStyle === "panjang" || app.hairStyle === "ikal")) {
-    px(-6, -21, 12, 10, OUT);
-    px(-5, -20, 10, 8, hair);
+    p(-5, -15 + ty, 10, 6, OUT);
+    p(-4, -14 + ty, 8, 5, hair);
+    p(-4, -10 + ty, 8, 1, hairDk);
   }
 
-  // === 4. HEAD & EXPRESSIVE FACE ===
-  px(-6, -23, 12, 9, OUT);
-  px(-5, -22, 10, 7, skin);
-  px(-5, -16, 10, 1, skinDark);
+  // === 4. SOFTLY ROUNDED HEAD & WARM EXPRESSIVE FACE ===
+  p(-4, -17 + ty, 8, 7, OUT);
+  p(-5, -16 + ty, 10, 5, OUT);
+  p(-4, -16 + ty, 8, 5, skin);
+  p(-3, -16 + ty, 6, 1, skinHi);
+  p(-4, -12 + ty, 8, 1, skinMid);
 
   if (dir === "down") {
-    // Sparkling dark eyes + white glint + warm rosy cheeks
-    px(-3, -20, 2, 3, "#1D120C");
-    px(-3, -20, 1, 1, "#FFFFFF");
-    px(1, -20, 2, 3, "#1D120C");
-    px(1, -20, 1, 1, "#FFFFFF");
-    px(-4, -17, 2, 1, "#E07A68");
-    px(2, -17, 2, 1, "#E07A68");
+    // Expressive dark eyes with warm pixel highlight + rosy cheeks
+    p(-3, -15 + ty, 2, 2, "#24140C");
+    p(-3, -15 + ty, 1, 1, "#FFFFFF");
+    p(1, -15 + ty, 2, 2, "#24140C");
+    p(1, -15 + ty, 1, 1, "#FFFFFF");
+    p(-4, -13 + ty, 1, 1, "#DF7A66");
+    p(3, -13 + ty, 1, 1, "#DF7A66");
   } else if (dir === "left") {
-    px(-4, -20, 2, 3, "#1D120C");
-    px(-4, -20, 1, 1, "#FFFFFF");
-    px(-4, -17, 1, 1, "#E07A68");
+    p(-3, -15 + ty, 2, 2, "#24140C");
+    p(-3, -15 + ty, 1, 1, "#FFFFFF");
+    p(-4, -13 + ty, 1, 1, "#DF7A66");
   } else if (dir === "right") {
-    px(2, -20, 2, 3, "#1D120C");
-    px(3, -20, 1, 1, "#FFFFFF");
-    px(3, -17, 1, 1, "#E07A68");
+    p(1, -15 + ty, 2, 2, "#24140C");
+    p(2, -15 + ty, 1, 1, "#FFFFFF");
+    p(3, -13 + ty, 1, 1, "#DF7A66");
   }
 
-  // === 5. HAIR & HEADGEAR (NUSANTARA STYLES!) ===
+  // === 5. HAIR & NUSANTARA HEADGEAR ===
   if (app.hatStyle === "kerudung") {
-    // Graceful Nusantara Kerudung framing face and shoulders
+    // Soft flowing Nusantara Kerudung matching `npc_bu_sari.png` warmth!
     const kMain = shirtHi;
-    const kDark = shirtDark;
-    px(-7, -24, 14, 11, OUT);
-    px(-6, -23, 12, 9, kMain);
-    px(-6, -15, 12, 2, kDark);
+    const kLt = shadeHex(shirt, 1.32);
+    const kDk = shirtDk;
+    p(-5, -18 + ty, 10, 8, OUT);
+    p(-6, -16 + ty, 12, 5, OUT);
+    p(-4, -17 + ty, 8, 6, kMain);
+    p(-5, -16 + ty, 10, 5, kMain);
+    p(-3, -17 + ty, 6, 1, kLt);
+    p(-4, -11 + ty, 8, 1, kDk);
     if (dir === "down") {
-      // Re-expose warm face oval cleanly
-      px(-4, -21, 8, 6, skin);
-      px(-3, -20, 2, 3, "#1D120C");
-      px(-3, -20, 1, 1, "#FFFFFF");
-      px(1, -20, 2, 3, "#1D120C");
-      px(1, -20, 1, 1, "#FFFFFF");
-      px(-4, -17, 1, 1, "#E07A68");
-      px(3, -17, 1, 1, "#E07A68");
+      p(-3, -15 + ty, 6, 4, skin);
+      p(-2, -15 + ty, 1, 2, "#24140C");
+      p(1, -15 + ty, 1, 2, "#24140C");
+      p(-3, -13 + ty, 1, 1, "#DF7A66");
+      p(2, -13 + ty, 1, 1, "#DF7A66");
     } else if (dir === "left") {
-      px(-5, -21, 5, 6, skin);
-      px(-4, -20, 2, 3, "#1D120C");
-      px(-4, -20, 1, 1, "#FFFFFF");
+      p(-4, -15 + ty, 4, 4, skin);
+      p(-3, -15 + ty, 1, 2, "#24140C");
     } else if (dir === "right") {
-      px(0, -21, 5, 6, skin);
-      px(2, -20, 2, 3, "#1D120C");
-      px(3, -20, 1, 1, "#FFFFFF");
+      p(0, -15 + ty, 4, 4, skin);
+      p(2, -15 + ty, 1, 2, "#24140C");
     }
   } else {
-    // Hair layer
     if (dir === "up") {
-      px(-6, -24, 12, 10, OUT);
-      px(-5, -23, 10, 8, hair);
-      px(-4, -22, 8, 2, hairHi);
+      p(-4, -18 + ty, 8, 7, OUT);
+      p(-5, -17 + ty, 10, 5, OUT);
+      p(-4, -17 + ty, 8, 5, hair);
+      p(-3, -17 + ty, 6, 2, hairHi);
+      p(-4, -12 + ty, 8, 1, hairDk);
     } else {
-      // Top bangs & side locks
-      px(-6, -24, 12, 4, OUT);
-      px(-5, -23, 10, 2, hair);
-      px(-4, -23, 6, 1, hairHi);
+      // Rounded bangs & side hair
+      p(-4, -18 + ty, 8, 3, OUT);
+      p(-5, -17 + ty, 10, 2, OUT);
+      p(-4, -17 + ty, 8, 2, hair);
+      p(-3, -17 + ty, 5, 1, hairHi);
       if (app.hairStyle === "belah") {
-        px(-5, -21, 3, 2, hair);
-        px(2, -21, 3, 2, hair);
+        p(-4, -15 + ty, 2, 2, hair);
+        p(2, -15 + ty, 2, 2, hair);
       } else if (app.hairStyle === "panjang") {
-        px(-6, -21, 2, 8, hair);
-        px(4, -21, 2, 8, hair);
+        p(-5, -15 + ty, 2, 5, hair);
+        p(3, -15 + ty, 2, 5, hair);
       } else if (app.hairStyle === "cepol") {
-        px(-3, -27, 6, 4, OUT);
-        px(-2, -26, 4, 3, hair);
-        px(-1, -26, 2, 1, hairHi);
+        p(-2, -20 + ty, 4, 3, OUT);
+        p(-1, -19 + ty, 2, 2, hair);
+        p(-1, -19 + ty, 1, 1, hairHi);
       } else if (app.hairStyle === "ikal") {
-        px(-7, -23, 2, 5, hair);
-        px(5, -23, 2, 5, hair);
-        px(-5, -25, 10, 2, hair);
+        p(-6, -16 + ty, 2, 4, hair);
+        p(4, -16 + ty, 2, 4, hair);
+        p(-4, -18 + ty, 8, 1, hair);
       }
     }
 
-    // Headgear overlay!
+    // Authentic Nusantara Headgear (curved shading matching `player_down.png`!)
     if (app.hatStyle === "caping") {
-      // Iconic golden woven conical Caping Bambu!
-      px(-10, -22, 20, 2, OUT);
-      px(-9, -23, 18, 2, "#8C5E26");
-      px(-7, -24, 14, 2, "#C9922E");
-      px(-5, -26, 10, 2, "#E8B954");
-      px(-3, -27, 6, 2, "#F5D98B");
-      px(-1, -28, 2, 2, OUT);
-      px(-9, -22, 18, 1, "#A8742D");
+      p(-7, -16 + ty, 14, 2, OUT);
+      p(-6, -17 + ty, 12, 2, OUT);
+      p(-4, -18 + ty, 8, 2, OUT);
+      p(-2, -19 + ty, 4, 2, OUT);
+      p(-1, -20 + ty, 2, 1, OUT);
+      // Woven bamboo brim & crown shading
+      p(-6, -16 + ty, 12, 1, "#8D5E24");
+      p(-5, -17 + ty, 10, 1, "#C99230");
+      p(-3, -18 + ty, 6, 1, "#E8BA56");
+      p(-1, -19 + ty, 2, 1, "#F6DC8C");
+      // Subtle woven stripe details
+      p(-3, -17 + ty, 1, 1, "#A67326");
+      p(2, -17 + ty, 1, 1, "#A67326");
     } else if (app.hatStyle === "peci") {
-      // Classic velvet black Nusantara Peci with gold trim
-      px(-6, -26, 12, 5, OUT);
-      px(-5, -25, 10, 3, "#1E1E24");
-      px(-4, -25, 8, 1, "#3A3A46");
-      px(-5, -22, 10, 1, "#E8B44C");
+      p(-4, -19 + ty, 8, 4, OUT);
+      p(-5, -18 + ty, 10, 2, OUT);
+      p(-4, -18 + ty, 8, 2, "#24242C");
+      p(-3, -18 + ty, 5, 1, "#3E3E4C");
+      p(-4, -16 + ty, 8, 1, "#E8B44C");
     } else if (app.hatStyle === "iket") {
-      // Traditional Sundanese Batik Iket headband with side knot!
-      px(-6, -25, 12, 4, OUT);
-      px(-5, -24, 10, 2, "#7C3A1E");
-      px(-4, -24, 2, 1, "#E8B44C");
-      px(0, -24, 2, 1, "#E8B44C");
-      px(3, -24, 2, 1, "#E8B44C");
-      px(5, -25, 3, 3, "#9C4327");
+      // Traditional Sundanese Batik Iket with golden motif & cloth knot!
+      p(-5, -18 + ty, 10, 3, OUT);
+      p(-4, -18 + ty, 8, 2, "#873E22");
+      p(-3, -18 + ty, 2, 1, "#E8B44C");
+      p(1, -18 + ty, 2, 1, "#E8B44C");
+      p(-4, -17 + ty, 8, 1, "#6A2E17");
+      // Cloth knot tail on right side
+      p(4, -19 + ty, 2, 2, OUT);
+      p(4, -18 + ty, 2, 1, "#A84A28");
     }
   }
 
   ctx.restore();
+}
+
+/**
+ * Bakes the customized farmer into a Phaser-ready 4x4 sprite sheet HTMLCanvasElement
+ * (4 columns: idle, stepA, idle, stepB; 4 rows: down, up, left, right; 32x42 px per frame).
+ */
+export function buildFarmerSpriteSheetCanvas(appearance: PlayerAppearance): HTMLCanvasElement {
+  const cols = 4;
+  const rows = 4;
+  const canvas = document.createElement("canvas");
+  canvas.width = FARMER_FRAME_W * cols;
+  canvas.height = FARMER_FRAME_H * rows;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return canvas;
+  ctx.imageSmoothingEnabled = false;
+
+  const dirs: Direction[] = ["down", "up", "left", "right"];
+  // animTime values that trigger stride = 0, +1, 0, -1
+  const animSamples = [
+    { moving: false, t: 0 },
+    { moving: true, t: 1.35 },
+    { moving: false, t: 0 },
+    { moving: true, t: 4.1 },
+  ];
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const fx = c * FARMER_FRAME_W + FARMER_FRAME_W / 2;
+      const fy = (r + 1) * FARMER_FRAME_H - 1;
+      const sample = animSamples[c];
+      drawCustomFarmer(ctx, fx, fy, dirs[r], sample.moving, sample.t, appearance, 1);
+    }
+  }
+  return canvas;
 }

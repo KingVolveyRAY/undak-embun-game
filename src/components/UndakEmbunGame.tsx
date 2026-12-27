@@ -37,7 +37,7 @@ import {
   triggerSleep,
   upgradeTool,
 } from "@/game/engine";
-import { computeCamera, renderGame } from "@/game/renderer";
+import { PhaserGameHost, type PhaserSimulationBridge } from "@/game/phaser/PhaserGameHost";
 import { preloadSprites } from "@/game/spriteLoader";
 import { FarmerProfile, FloatingText, GameState, Particle, SerializedSave, ToolKind } from "@/game/types";
 import { TILE_SIZE } from "@/game/worldGen";
@@ -61,14 +61,14 @@ import { TouchControls } from "./TouchControls";
 const LOCAL_BACKUP_KEY = "undak_embun_backup_v2";
 
 export default function UndakEmbunGame() {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stateRef = useRef<GameState>(createInitialGameState());
   const particlesRef = useRef<Particle[]>([]);
   const floatsRef = useRef<FloatingText[]>([]);
+  const livePromptRef = useRef<TargetPrompt | null>(null);
+  const hudAccumRef = useRef(0);
   const nextFloatId = useRef(1);
   const keysRef = useRef<Set<string>>(new Set());
   const touchVecRef = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
-  const camRef = useRef({ camX: 0, camY: 0, zoom: 2 });
   const startedRef = useRef(false);
   const modalRef = useRef<ModalKind>(null);
 
@@ -502,97 +502,18 @@ export default function UndakEmbunGame() {
     };
   }, [forceHud, handleToggleMount, runAction, updateAudioSettings]);
 
-  // Main Canvas Animation Loop (runs ONLY when playing!)
+  // Release fishing reel hold cleanly on pointer up anywhere
   useEffect(() => {
-    if (!isPlaying) return;
-    let rafId = 0;
-    let lastTs = performance.now();
-    let hudAccum = 0;
-
-    const frame = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTs) / 1000);
-      lastTs = now;
-      const timeSec = now / 1000;
-
-      const canvas = canvasRef.current;
-      if (canvas) {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const cssW = canvas.clientWidth;
-        const cssH = canvas.clientHeight;
-        const targetW = Math.max(1, Math.floor(cssW * dpr));
-        const targetH = Math.max(1, Math.floor(cssH * dpr));
-        if (canvas.width !== targetW || canvas.height !== targetH) {
-          canvas.width = targetW;
-          canvas.height = targetH;
-        }
-
-        const state = stateRef.current;
-        const events: EngineEvent[] = [];
-
-        if (!modalRef.current) {
-          let dx = touchVecRef.current.dx;
-          let dy = touchVecRef.current.dy;
-          const keys = keysRef.current;
-          if (keys.has("w") || keys.has("arrowup")) dy -= 1;
-          if (keys.has("s") || keys.has("arrowdown")) dy += 1;
-          if (keys.has("a") || keys.has("arrowleft")) dx -= 1;
-          if (keys.has("d") || keys.has("arrowright")) dx += 1;
-          tickGame(state, dt, { dx, dy }, events);
-
-          gameAudio.setEnvironment(state.scene, state.weather, state.timeMinutes, state.cave.currentFloor);
-        }
-
-        if (events.length > 0) handleEngineEvents(events);
-
-        particlesRef.current = particlesRef.current.filter((p) => {
-          p.life -= dt;
-          p.x += p.vx * dt;
-          p.y += p.vy * dt;
-          if (p.gravity) p.vy += p.gravity * dt;
-          return p.life > 0;
-        });
-        floatsRef.current = floatsRef.current.filter((ft) => {
-          ft.life -= dt;
-          ft.y -= 18 * dt;
-          return ft.life > 0;
-        });
-
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          ctx.save();
-          ctx.scale(dpr, dpr);
-          const cam = computeCamera(state, cssW, cssH);
-          camRef.current = cam;
-          const livePrompt = !modalRef.current ? getInteractionPrompt(state) : null;
-          renderGame(ctx, cssW, cssH, {
-            state,
-            prompt: livePrompt,
-            particles: particlesRef.current,
-            floatingTexts: floatsRef.current,
-            timeSec,
-            zoom: cam.zoom,
-            camX: cam.camX,
-            camY: cam.camY,
-          });
-          ctx.restore();
-
-          hudAccum += dt;
-          if (hudAccum >= 0.12) {
-            hudAccum = 0;
-            setPrompt(livePrompt);
-            forceHud();
-          }
-        }
-      }
-
-      rafId = window.requestAnimationFrame(frame);
+    const onPointerUp = () => {
+      stateRef.current.fishing.holding = false;
     };
-
-    rafId = window.requestAnimationFrame(frame);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
     return () => {
-      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
     };
-  }, [isPlaying, forceHud, handleEngineEvents]);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -600,52 +521,98 @@ export default function UndakEmbunGame() {
     };
   }, []);
 
-  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!isPlaying || activeModal) return;
-    gameAudio.unlockAndStart();
-    const state = stateRef.current;
+  const handleWorldPointerDown = useCallback(
+    (wx: number, wy: number) => {
+      if (!startedRef.current || modalRef.current) return;
+      gameAudio.unlockAndStart();
+      const state = stateRef.current;
 
-    if (state.fishing.active) {
-      if (state.fishing.phase === "reeling") {
-        state.fishing.holding = true;
-      } else {
-        runAction();
+      if (state.fishing.active) {
+        if (state.fishing.phase === "reeling") {
+          state.fishing.holding = true;
+        } else {
+          runAction();
+        }
+        return;
       }
-      return;
+
+      const dx = wx - state.player.x;
+      const dy = wy - state.player.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (Math.abs(dx) > Math.abs(dy)) {
+        state.player.dir = dx >= 0 ? "right" : "left";
+      } else {
+        state.player.dir = dy >= 0 ? "down" : "up";
+      }
+
+      const selected = state.inventory[state.player.selectedSlot];
+      const isWeapon = selected && ITEMS[selected.itemId]?.category === "weapon";
+
+      if (dist <= TILE_SIZE * 2.1 || isWeapon) {
+        state.moveTarget = null;
+        runAction();
+      } else {
+        state.moveTarget = { x: wx, y: wy };
+      }
+    },
+    [runAction],
+  );
+
+  // Phaser 4 WebGL Simulation Bridge (drives pure TypeScript tickGame, particles, audio & HUD sync at 60 FPS!)
+  const phaserBridgeRef = useRef<PhaserSimulationBridge>({
+    getState: () => stateRef.current,
+    getPrompt: () => livePromptRef.current,
+    getParticles: () => particlesRef.current,
+    getFloatingTexts: () => floatsRef.current,
+    stepSimulation: () => {},
+    onWorldPointerDown: () => {},
+  });
+
+  phaserBridgeRef.current.stepSimulation = (dt: number) => {
+    const state = stateRef.current;
+    const events: EngineEvent[] = [];
+
+    if (!modalRef.current) {
+      let dx = touchVecRef.current.dx;
+      let dy = touchVecRef.current.dy;
+      const keys = keysRef.current;
+      if (keys.has("w") || keys.has("arrowup")) dy -= 1;
+      if (keys.has("s") || keys.has("arrowdown")) dy += 1;
+      if (keys.has("a") || keys.has("arrowleft")) dx -= 1;
+      if (keys.has("d") || keys.has("arrowright")) dx += 1;
+      tickGame(state, dt, { dx, dy }, events);
+
+      gameAudio.setEnvironment(state.scene, state.weather, state.timeMinutes, state.cave.currentFloor);
     }
 
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const sx = e.clientX - rect.left;
-    const sy = e.clientY - rect.top;
-    const { camX, camY, zoom } = camRef.current;
-    const wx = sx / zoom + camX;
-    const wy = sy / zoom + camY;
+    if (events.length > 0) handleEngineEvents(events);
 
-    const dx = wx - state.player.x;
-    const dy = wy - state.player.y;
-    const dist = Math.hypot(dx, dy);
+    particlesRef.current = particlesRef.current.filter((p) => {
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.gravity) p.vy += p.gravity * dt;
+      return p.life > 0;
+    });
+    floatsRef.current = floatsRef.current.filter((ft) => {
+      ft.life -= dt;
+      ft.y -= 18 * dt;
+      return ft.life > 0;
+    });
 
-    if (Math.abs(dx) > Math.abs(dy)) {
-      state.player.dir = dx >= 0 ? "right" : "left";
-    } else {
-      state.player.dir = dy >= 0 ? "down" : "up";
-    }
+    const livePrompt = !modalRef.current ? getInteractionPrompt(state) : null;
+    livePromptRef.current = livePrompt;
 
-    const selected = state.inventory[state.player.selectedSlot];
-    const isWeapon = selected && ITEMS[selected.itemId]?.category === "weapon";
-
-    if (dist <= TILE_SIZE * 2.1 || isWeapon) {
-      state.moveTarget = null;
-      runAction();
-    } else {
-      state.moveTarget = { x: wx, y: wy };
+    hudAccumRef.current += dt;
+    if (hudAccumRef.current >= 0.12) {
+      hudAccumRef.current = 0;
+      setPrompt(livePrompt);
+      forceHud();
     }
   };
-
-  const handleCanvasPointerUp = () => {
-    stateRef.current.fishing.holding = false;
+  phaserBridgeRef.current.onWorldPointerDown = (wx, wy) => {
+    handleWorldPointerDown(wx, wy);
   };
 
   const state = stateRef.current;
@@ -692,17 +659,10 @@ export default function UndakEmbunGame() {
         />
       )}
 
-      {/* === LIVE WORLD CANVAS & IN-GAME HUD (Mounted cleanly ONLY when playing!) === */}
+      {/* === LIVE PHASER 4 WEBGL WORLD & IN-GAME HUD (Mounted cleanly ONLY when playing!) === */}
       {isPlaying && (
         <>
-          <canvas
-            ref={canvasRef}
-            onPointerDown={handleCanvasPointerDown}
-            onPointerUp={handleCanvasPointerUp}
-            onPointerCancel={handleCanvasPointerUp}
-            className="pixel-canvas block h-full w-full cursor-crosshair"
-            aria-label="Dunia interaktif Undak Embun"
-          />
+          <PhaserGameHost bridgeRef={phaserBridgeRef} />
 
           <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-2 sm:p-3 safe-top safe-x">
             {/* Top-Left: Gear Settings Hub + World Map + Mount Toggle */}

@@ -12,7 +12,8 @@
     <img src="https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
     <img src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=for-the-badge&logo=tailwind-css&logoColor=white" alt="Tailwind CSS 4" />
     <img src="https://img.shields.io/badge/Neon_Postgres-Cloud_Save-00E599?style=for-the-badge&logo=postgresql&logoColor=000000" alt="Neon Postgres" />
-    <img src="https://img.shields.io/badge/HTML5_Canvas_2D-60FPS_Pixel_Art-E34F26?style=for-the-badge&logo=html5&logoColor=white" alt="Canvas 2D" />
+    <img src="https://img.shields.io/badge/Phaser_4-WebGL_Pixel_Art-E34F26?style=for-the-badge&logo=phaser&logoColor=white" alt="Phaser 4 WebGL" />
+    <img src="https://img.shields.io/badge/Tiled_1.10-JSON_Tilemaps-2F6F4E?style=for-the-badge" alt="Tiled JSON Tilemaps" />
     <img src="https://img.shields.io/badge/Web_Audio_API-Spatial_Echo-245A40?style=for-the-badge&logo=audiomack&logoColor=white" alt="Web Audio API" />
     <img src="https://img.shields.io/badge/PWA-Installable-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white" alt="PWA Ready" />
     <img src="https://img.shields.io/badge/Vitest-Tested-6E9F18?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest" />
